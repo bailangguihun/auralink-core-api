@@ -22,5 +22,6 @@ public final class AssistantExecutionRecords {
  public record ChoiceOption(String id,String label,String text) {}
  public record ChoiceCard(String id,String title,List<ChoiceOption> options) {}
  public record Choice(UUID runId,UUID sourceMessageId,String id,String title,List<ChoiceOption> options) {}
+ public record RunDetails(UUID id,String modelKey,int attempt,String status,String errorCode,List<Choice> choices) {}
  public record Timeline(UUID messageId,String role,String state,String body,String classification,String classificationSource,String classifierVersion,int classificationVersion,List<Run> runs,Instant createdAt,String inputMode) {}
 }

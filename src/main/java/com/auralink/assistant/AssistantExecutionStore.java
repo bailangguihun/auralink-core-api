@@ -233,7 +233,26 @@ public final class AssistantExecutionStore {
   return jdbc.queryForObject("WITH RECURSIVE path AS (SELECT id,parent_message_id,role,run_id FROM assistant_messages WHERE session_id=? AND id=? UNION SELECT m.id,m.parent_message_id,m.role,m.run_id FROM assistant_messages m JOIN path p ON m.id=p.parent_message_id WHERE m.session_id=?) SELECT count(*) FROM path WHERE role='ASSISTANT' AND run_id=?",Integer.class,session,selected.get("head_message_id"),session,run)>0;
  }
  public List<Choice> choices(long owner,UUID id){return tx(()->{lockedRun(owner,id);return rawChoices(id);});}
- private List<Choice> rawChoices(UUID id){return jdbc.query("SELECT * FROM assistant_choice_cards WHERE run_id=? ORDER BY card_id",(r,n)->{try{return new Choice(id,uuid(r,"source_message_id"),r.getString("card_id"),r.getString("title"),json.readValue(r.getString("options"),new TypeReference<List<ChoiceOption>>(){}));}catch(Exception e){throw new IllegalStateException("Invalid persisted choice",e);}},id);}
+ public List<RunDetails> runDetails(long owner,UUID session,List<UUID> ids){
+  if(ids.isEmpty()||ids.size()>50)throw AssistantFailure.invalid("Supply between 1 and 50 run IDs");
+  return tx(()->{
+   lock(owner,session,false);
+   var args=new ArrayList<Object>();args.add(session);args.addAll(ids);
+   String filter=" WHERE r.session_id=? AND r.id IN ("+String.join(",",Collections.nCopies(ids.size(),"?"))+")";
+   var choices=new HashMap<UUID,List<Choice>>();
+   jdbc.query("SELECT c.* FROM assistant_choice_cards c JOIN assistant_runs r ON r.id=c.run_id"+filter+" ORDER BY c.card_id",this::readChoice,args.toArray())
+    .forEach(choice->choices.computeIfAbsent(choice.runId(),ignored->new ArrayList<>()).add(choice));
+   return jdbc.query("SELECT r.id,r.model_id,r.attempt,r.status,r.last_error FROM assistant_runs r"+filter,(r,n)->{
+    UUID id=uuid(r,"id");
+    return new RunDetails(id,r.getString("model_id"),r.getInt("attempt"),r.getString("status"),r.getString("last_error"),choices.getOrDefault(id,List.of()));
+   },args.toArray());
+  });
+ }
+ private Choice readChoice(ResultSet r,int n)throws SQLException{
+  try{return new Choice(uuid(r,"run_id"),uuid(r,"source_message_id"),r.getString("card_id"),r.getString("title"),json.readValue(r.getString("options"),new TypeReference<List<ChoiceOption>>(){}));}
+  catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException("Invalid persisted choice",e);}
+ }
+ private List<Choice> rawChoices(UUID id){return jdbc.query("SELECT * FROM assistant_choice_cards WHERE run_id=? ORDER BY card_id",this::readChoice,id);}
  public Accepted choice(long owner,UUID runId,String cardId,String optionId,Admission command){return tx(()->{
   // Owner lock precedes session lock because admission takes the same advisory lock.
   requestLock(owner);Run source=lockedRun(owner,runId);if(!source.sessionId().equals(command.sessionId()))throw AssistantFailure.notFound();Choice selected=rawChoices(runId).stream().filter(c->c.id().equals(cardId)).findFirst().orElseThrow(AssistantFailure::notFound);ChoiceOption option=selected.options().stream().filter(o->o.id().equals(optionId)).findFirst().orElseThrow(AssistantFailure::notFound);
