@@ -41,6 +41,9 @@ public interface CatalogReadStore {
    record CatalogMediaAsset(
       String publicId, String sourceBatchId, int sourceRevision, String relativePath, String storageUri, String contentSha256, String mimeType
    ) {
+      public boolean adminManaged() {
+         return storageUri != null && storageUri.startsWith("admin-catalog://");
+      }
    }
 
    record CatalogPage(List<CatalogReadStore.CatalogPainting> items, int page, int size, long totalElements) {

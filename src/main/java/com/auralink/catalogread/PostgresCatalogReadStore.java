@@ -127,20 +127,24 @@ final class PostgresCatalogReadStore implements CatalogReadStore {
 
    @Override
    public Optional<CatalogReadStore.CatalogMediaAsset> findMedia(String publicId) {
-      String sql = "SELECT public_id::text AS asset_id, source_batch_id::text AS batch_id, source_revision,\n       relative_path, storage_uri, content_sha256\nFROM catalog_media_assets\nWHERE public_id = CAST(:assetId AS uuid) AND media_status = 'ACTIVE'\n";
+      String sql = """
+          SELECT media.public_id::text AS asset_id, media.source_batch_id::text AS batch_id,
+                 media.source_revision, media.relative_path, media.storage_uri, media.content_sha256
+            FROM catalog_media_assets media
+           WHERE media.public_id = CAST(:assetId AS uuid) AND media.media_status = 'ACTIVE'
+             AND (media.storage_uri NOT LIKE 'admin-catalog://%' OR EXISTS (
+                  SELECT 1 FROM catalog_paintings paint
+                  JOIN catalog_batch_current_revisions head ON head.batch_id = paint.current_batch_id
+                    AND head.revision = paint.current_revision
+                  WHERE paint.image_asset_id = media.public_id AND paint.catalog_status = 'ACTIVE'
+                    AND paint.image_display_status = 'READY'))
+          """;
       List<CatalogReadStore.CatalogMediaAsset> results = this.query(
-         sql,
-         new MapSqlParameterSource("assetId", publicId),
-         (rs, row) -> new CatalogReadStore.CatalogMediaAsset(
-            rs.getString("asset_id"),
-            rs.getString("batch_id"),
-            rs.getInt("source_revision"),
-            rs.getString("relative_path"),
-            rs.getString("storage_uri"),
-            rs.getString("content_sha256"),
-            mimeType(rs.getString("relative_path"))
-         )
-      );
+         sql, new MapSqlParameterSource("assetId", publicId),
+         (row, index) -> new CatalogReadStore.CatalogMediaAsset(
+            row.getString("asset_id"), row.getString("batch_id"), row.getInt("source_revision"),
+            row.getString("relative_path"), row.getString("storage_uri"),
+            row.getString("content_sha256"), mimeType(row.getString("relative_path"))));
       return results.stream().findFirst();
    }
 
