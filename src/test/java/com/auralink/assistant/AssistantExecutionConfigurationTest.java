@@ -3,6 +3,8 @@ package com.auralink.assistant;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
+import org.springframework.boot.context.properties.bind.Binder;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import java.util.*;
@@ -27,5 +29,18 @@ class AssistantExecutionConfigurationTest {
   when(store.supportsWebCitations()).thenReturn(true);
   assertTrue(AssistantExecutionConfiguration.webSearchReady(store,ai));
   verify(ai,never()).retrieval(anyString(),anyBoolean());
+ }
+ @Test void webSearchSettingsBindFromDocumentedEnvironmentKeys(){
+  new ApplicationContextRunner().withInitializer(new ConfigDataApplicationContextInitializer())
+    .withPropertyValues("AURALINK_ASSISTANT_WEB_SEARCH_ENABLED=true",
+      "AURALINK_ASSISTANT_WEB_SEARCH_PROVIDER=tavily",
+      "AURALINK_ASSISTANT_WEB_SEARCH_TOKEN_FILE=/run/private/tavily.key")
+    .run(context->{
+     var settings=Binder.get(context.getEnvironment())
+       .bind("auralink.assistant.web-search",AssistantWebSearchProperties.class).get();
+     assertTrue(settings.isEnabled());
+     assertEquals(AssistantWebSearchProperties.Provider.TAVILY,settings.getProvider());
+     assertEquals("/run/private/tavily.key",settings.getTokenFile());
+    });
  }
 }

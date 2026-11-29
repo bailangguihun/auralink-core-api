@@ -48,12 +48,12 @@ class AssistantExecutionStorePostgresTest {
   assertEquals(illustrated,timeline.stream().filter(row->row.role().equals("ASSISTANT")&&row.body().equals(illustrated)).findFirst().orElseThrow().body());
   assertEquals(usage,store.get(1,run.id()).usage());
  }
- @Test void optionalWebCompatibilityReadsTheActualConstraintWithoutChangingIt(){
+ @Test void optionalWebCompatibilityRequiresTheWebCitationMigration()throws java.io.IOException{
   String before=jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='assistant_citations'::regclass AND conname='assistant_citations_source_type_check'",String.class);
   assertFalse(store.supportsWebCitations());
   assertEquals(before,jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='assistant_citations'::regclass AND conname='assistant_citations_source_type_check'",String.class));
   // This is the disposable per-test schema, never a runtime migration.
-  jdbc.execute("ALTER TABLE assistant_citations DROP CONSTRAINT assistant_citations_source_type_check, ADD CONSTRAINT assistant_citations_source_type_check CHECK(source_type IN ('PLATFORM_ARTWORK','RAGFLOW_DOCUMENT','WEB_RESULT'))");
+  jdbc.execute(Files.readString(Path.of("db/postgres/migrations/V018__assistant_web_citations.sql")));
   assertTrue(store.supportsWebCitations());
   jdbc.execute("ALTER TABLE assistant_citations DROP CONSTRAINT assistant_citations_source_type_check");
   assertFalse(store.supportsWebCitations());
