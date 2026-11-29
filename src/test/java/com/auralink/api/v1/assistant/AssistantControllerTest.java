@@ -63,6 +63,31 @@ class AssistantControllerTest {
    @Test void foreignObjectsAre404AndDoNotExposeDetails() throws Exception {
       UUID id=UUID.randomUUID(); when(store.session(71,id)).thenThrow(AssistantFailure.notFound());
       mvc.perform(get("/api/v1/assistant/sessions/"+id)).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ASSISTANT_NOT_FOUND"));
+      mvc.perform(get("/api/v1/assistant/sessions/"+id).param("includeWorkspace","true"))
+         .andExpect(status().isNotFound()).andExpect(jsonPath("$.session").doesNotExist());
+      verify(store,times(2)).session(71,id);
+      verifyNoMoreInteractions(store);
+   }
+   @Test void workspaceReturnsTheActiveBranchAndFirstPrivatePagesOnlyWhenRequested() throws Exception {
+      UUID session=UUID.randomUUID(),branch=UUID.randomUUID(),message=UUID.randomUUID(),attachmentId=UUID.randomUUID();
+      Instant now=Instant.now();
+      when(store.session(71,session)).thenReturn(new AssistantRecords.Session(session,"测试",branch,1,false,"ACTIVE",now,now));
+      when(store.branch(71,session,branch)).thenReturn(new AssistantRecords.Branch(branch,session,null,null,message,1,now));
+      when(store.historyPage(71,session,branch,false,50,null)).thenReturn(new AssistantPage<>(List.of(
+         new AssistantRecords.Message(message,session,null,message,null,"USER","saved","ACCEPTED",null,now,List.of())), "next-page", true));
+      var image=new AssistantRecords.Attachment(attachmentId,session,"PRIVATE_PATH","test.png","image/png",20,"a".repeat(64),2,2,"READY",now,now);
+      when(store.draftAttachmentPage(71,session,50,null)).thenReturn(new AssistantPage<>(List.of(
+         new AssistantRecords.DraftAttachment(image,now.plusSeconds(86400))),null,false));
+      mvc.perform(get("/api/v1/assistant/sessions/"+session))
+         .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(session.toString())).andExpect(jsonPath("$.messages").doesNotExist());
+      mvc.perform(get("/api/v1/assistant/sessions/"+session).param("includeWorkspace","true").param("ownerId","999"))
+         .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+         .andExpect(jsonPath("$.session.activeBranchId").value(branch.toString()))
+         .andExpect(jsonPath("$.branch.id").value(branch.toString()))
+         .andExpect(jsonPath("$.messages.items[0].body").value("saved"))
+         .andExpect(jsonPath("$.messages.nextCursor").value("next-page"))
+         .andExpect(jsonPath("$.draftAttachments.items[0].id").value(attachmentId.toString()))
+         .andExpect(jsonPath("$.draftAttachments.items[0].storageKey").doesNotExist());
    }
    @Test void pagedHistoryUsesServerOwnerAndPublicProjection() throws Exception {
       UUID session=UUID.randomUUID(),branch=UUID.randomUUID(),message=UUID.randomUUID();Instant now=Instant.now();
