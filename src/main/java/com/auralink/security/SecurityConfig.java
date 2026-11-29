@@ -45,7 +45,11 @@ public class SecurityConfig {
          .authorizeHttpRequests(
             // Internal error rendering retains the original business status.
             // Direct REQUEST dispatches, including /error, retain normal auth.
-            authz -> ((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)authz.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll().requestMatchers(
+            authz -> {
+               var adminPath = new AntPathRequestMatcher("/api/v1/admin/**");
+               authz.requestMatchers(request -> request.getDispatcherType() != DispatcherType.ERROR
+                  && !HttpMethod.OPTIONS.matches(request.getMethod()) && adminPath.matches(request)).hasRole("ADMIN");
+               ((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)((AuthorizedUrl)authz.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll().requestMatchers(
                                                                                                       new RequestMatcher[]{CorsUtils::isPreFlightRequest}
                                                                                                    ))
                                                                                                    .permitAll()
@@ -141,7 +145,8 @@ public class SecurityConfig {
                      .requestMatchers(HttpMethod.DELETE, new String[]{"/api/v1/paintings/{paintingId}/favorite"}))
                   .authenticated()
                   .anyRequest())
-               .authenticated()
+               .authenticated();
+            }
          );
       http.addFilterBefore(this.jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
       return (SecurityFilterChain)http.build();

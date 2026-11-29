@@ -5,6 +5,7 @@ public class AuthResponse {
    private Long userId;
    private String username;
    private String fullName;
+   private String role;
 
    public static AuthResponse.AuthResponseBuilder builder() {
       return new AuthResponse.AuthResponseBuilder();
@@ -24,6 +25,14 @@ public class AuthResponse {
 
    public String getFullName() {
       return this.fullName;
+   }
+
+   public String getRole() {
+      return this.role;
+   }
+
+   public void setRole(String role) {
+      this.role = role;
    }
 
    public void setToken(final String token) {

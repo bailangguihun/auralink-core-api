@@ -44,10 +44,16 @@ public class CatalogMediaService {
    private final CatalogThumbnailCache thumbnailCache;
    private final CatalogReadStore store;
    private final CatalogReadProperties properties;
+   private final String adminStorageRoot;
 
    CatalogMediaService(CatalogReadStore store, CatalogReadProperties properties) {
+      this(store, properties, "");
+   }
+
+   CatalogMediaService(CatalogReadStore store, CatalogReadProperties properties, String adminStorageRoot) {
       this.store = store;
       this.properties = properties;
+      this.adminStorageRoot = adminStorageRoot;
       this.thumbnailCache = new CatalogThumbnailCache(properties.getThumbnailCacheDirectory());
    }
 
@@ -127,7 +133,7 @@ public class CatalogMediaService {
             this.thumbnailCache.write(key, preview);
          }
          String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(preview.bytes()));
-         var thumbnail = new ThumbnailContent(preview.bytes(), digest, new ThumbnailDimensions(preview.width(), preview.height()));
+         var thumbnail = new ThumbnailContent(preview.bytes(), digest, new ThumbnailDimensions(preview.width(), preview.height()), asset.adminManaged());
          this.thumbnails.put(key, thumbnail);
          return Optional.of(thumbnail);
       } catch (IOException | IllegalArgumentException exception) {
@@ -141,18 +147,11 @@ public class CatalogMediaService {
 
    public record ThumbnailDimensions(int width, int height) {}
 
-   public record ThumbnailContent(byte[] bytes, String sha256, ThumbnailDimensions dimensions) {}
+   public record ThumbnailContent(byte[] bytes, String sha256, ThumbnailDimensions dimensions, boolean adminManaged) {}
 
    private CatalogMediaService.CatalogMediaContent resolve(CatalogReadStore.CatalogMediaAsset asset) {
-      CatalogReadProperties.BatchMediaRoot configuredRoot = this.properties
-         .getBatchMediaRoots()
-         .stream()
-         .filter(root -> asset.sourceBatchId().equalsIgnoreCase(root.getBatchId()) && asset.sourceRevision() == root.getRevision())
-         .findFirst()
-         .orElseThrow(CatalogMediaService::unavailable);
-
       try {
-         Path batchRoot = Path.of(configuredRoot.getRoot()).toRealPath();
+         Path batchRoot = rootFor(asset);
          Path imageRoot = batchRoot.resolve("images").resolve("original");
          Path realImageRoot = imageRoot.toRealPath();
          if (!realImageRoot.startsWith(batchRoot)) {
@@ -186,6 +185,24 @@ public class CatalogMediaService {
       } catch (IOException | NoSuchAlgorithmException | RuntimeException exception) {
          throw unavailable();
       }
+   }
+
+   private Path rootFor(CatalogReadStore.CatalogMediaAsset asset) throws IOException {
+      if (asset.adminManaged()) {
+         if (adminStorageRoot.isBlank() || !ASSET_ID.matcher(asset.sourceBatchId()).matches()
+               || !ASSET_ID.matcher(asset.publicId()).matches() || asset.sourceRevision() != 1
+               || !asset.relativePath().matches(java.util.regex.Pattern.quote(asset.publicId() + "-" + asset.contentSha256()) + "\\.(jpg|png)")
+               || !asset.storageUri().equals("admin-catalog://" + asset.sourceBatchId() + "/r1/" + asset.relativePath())) {
+            throw unavailable();
+         }
+         Path storage = Path.of(adminStorageRoot).toRealPath();
+         Path batch = storage.resolve("batches").resolve(asset.sourceBatchId()).resolve("r1").toRealPath();
+         if (!batch.startsWith(storage)) throw unavailable();
+         return batch;
+      }
+      return Path.of(this.properties.getBatchMediaRoots().stream()
+         .filter(root -> asset.sourceBatchId().equalsIgnoreCase(root.getBatchId()) && asset.sourceRevision() == root.getRevision())
+         .findFirst().orElseThrow(CatalogMediaService::unavailable).getRoot()).toRealPath();
    }
 
    private static String sha256(Path path) throws IOException, NoSuchAlgorithmException {

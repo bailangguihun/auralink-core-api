@@ -26,7 +26,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @Order(Integer.MIN_VALUE)
-@RestControllerAdvice(basePackages = {"com.auralink.api.v1", "com.auralink.controller.v1"})
+@RestControllerAdvice(basePackages = {"com.auralink.api.v1", "com.auralink.controller.v1", "com.auralink.catalogadmin"})
 public class ApiV1ExceptionHandler {
    private static final Logger log = LoggerFactory.getLogger(ApiV1ExceptionHandler.class);
    static final String CORRELATION_HEADER = "X-Correlation-ID";
