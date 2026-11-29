@@ -53,6 +53,13 @@ spring:
       request-timeout: 120000
 
 auralink:
+  assistant:
+    web-search:
+      enabled: ${AURALINK_ASSISTANT_WEB_SEARCH_ENABLED:false}
+      provider: ${AURALINK_ASSISTANT_WEB_SEARCH_PROVIDER:brave}
+      token-file: "${AURALINK_ASSISTANT_WEB_SEARCH_TOKEN_FILE:}"
+      result-count: ${AURALINK_ASSISTANT_WEB_SEARCH_RESULT_COUNT:8}
+      timeout: ${AURALINK_ASSISTANT_WEB_SEARCH_TIMEOUT:8s}
   jwt:
     secret: ${AURALINK_JWT_SECRET}
     expiration: ${AURALINK_JWT_EXPIRATION_MS:604800000}

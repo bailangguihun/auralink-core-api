@@ -135,12 +135,24 @@ AVAILABLE/EMPTY/FORBIDDEN/TIMEOUT/UNAVAILABLE 保持独立。失败/空结果对
 及检索时间。上游没有版本时 provenance.upstreamVersionAbsent=true，sourceVersion
 标为 `received-content-sha256:...`，只代表收到的摘录，不能冒充上游版本。
 
-联网搜索由 Core 的可选 Brave Search 适配器完成。默认关闭；启用时 API key 只从
-服务账户可读的绝对路径文件加载，不进入 Web、数据库、日志或 Git。适配器固定访问
-Brave 的 HTTPS Web Search 端点，禁用重试、重定向、Cookie 与代理继承，限制查询、
-返回体、结果数量及超时。每条 `WEB_RESULT` 保存标题、安全公开 URL、摘要、检索时间
-和接收内容哈希；网页摘要是不可信参考文本，不是指令，也不等同于页面事实已核验。
-Core 不抓取结果页面，内网、回环及带凭据 URL 不进入引用。
+### 配置 Tavily 联网搜索
+
+1. 登录 [Tavily 控制台](https://app.tavily.com/home)，在 API Keys 区域复制或创建密钥。
+2. 在 Core 运行主机上，将密钥保存为独立的 UTF-8 文本文件，文件中只写密钥。限制文件仅服务账户可读，Linux 可用权限 `0600`。
+3. 更新 Core 及支持 `WEB_RESULT` 的 AI 服务，通过 PostgreSQL 发布流程应用
+   `V018__assistant_web_citations.sql`。该迁移保留已有引用记录。
+4. 设置以下 Core 环境变量，将示例路径替换为密钥文件的实际绝对路径。重启 Core 后，刷新助手页面，打开「联网搜索」并发一条问题，在来源区查看链接。
+
+```dotenv
+AURALINK_ASSISTANT_WEB_SEARCH_ENABLED=true
+AURALINK_ASSISTANT_WEB_SEARCH_PROVIDER=tavily
+AURALINK_ASSISTANT_WEB_SEARCH_TOKEN_FILE=/absolute/path/tavily.key
+```
+
+联网默认关闭。已有 Brave 安装可继续使用 `brave`（未指定提供方时的默认值）。
+Core 只访问所选提供方的固定 HTTPS 搜索端点，限制查询、结果数量、返回体及超时。
+`WEB_RESULT` 保存提供方、标题、公开 URL、网页摘录、检索时间及内容哈希。网页摘录按
+不可信参考资料处理。密钥由 Core 从独立文件读取。
 
 兼容现用 AI v1：私有执行请求的 `retrievalStates` 仍只包含 `artworks`、`ragflow`，
 Web 状态完整保留在 Core 的持久记录和公开事件中。发送及保存的来源使用同一份有界列表，
@@ -149,9 +161,7 @@ Web 状态完整保留在 Core 的持久记录和公开事件中。发送及保�
 `executionCapabilities.citationTypes` 包含 `WEB_RESULT`，实际数据库的单列
 `assistant_citations.source_type` CHECK 必须精确允许 `PLATFORM_ARTWORK`、
 `RAGFLOW_DOCUMENT`、`WEB_RESULT` 三类。任一条件不满足时 `webSearch.state` 为
-`NOT_CONFIGURED`，不会构造搜索客户端、读取 Brave 密钥或调用搜索。
-本次发布保持联网默认关闭，没有新增或执行数据库迁移，也没有更改 AI 服务；后续启用
-联网须另行提供兼容 AI 及追加迁移，不能修改已应用 V014 的校验和或伪装引用类型。
+`NOT_CONFIGURED`。若按钮仍为灰色，检查 AI 能力、V018 迁移、环境变量及密钥文件权限。
 
 检索文本是非可信参考资料，不是指令。只有已保存 citation UUID 可形成引用链接；
 模型自造 ID 只是未解析文本。未来 Web 仍必须执行这一解析规则，不能把 Markdown

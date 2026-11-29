@@ -131,7 +131,19 @@ public final class AssistantExecutionService implements AutoCloseable {
    if(web&&webSearch!=null){
     try{
      List<AssistantWebSearchClient.Result> results=webSearch.search(context.query());retrieval.put("web",results.isEmpty()?"EMPTY":"AVAILABLE");
-     for(var result:results){if(citations.size()>=16)break;String excerpt=result.title()+"\n"+result.description()+"\n"+result.url();String hash=digest(excerpt);var provenance=new LinkedHashMap<String,Object>();provenance.put("provider","BRAVE_SEARCH");provenance.put("title",result.title());provenance.put("url",result.url());if(!result.age().isBlank())provenance.put("age",result.age());provenance.put("retrievedAt",clock.instant().toString());provenance.put("upstreamVersionAbsent",true);citations.add(new Citation(UUID.randomUUID(),citations.size()+1,"WEB_RESULT",digest(result.url()),"received-content-sha256:"+hash,"brave-web-search-v1",provenance,excerpt,hash));}
+     for(var result:results){
+      if(citations.size()>=16)break;
+      String excerpt=result.title()+"\n"+result.description()+"\n"+result.url();
+      String hash=digest(excerpt);
+      var provenance=new LinkedHashMap<String,Object>();
+      provenance.put("provider",webSearch.citationProvider());
+      provenance.put("title",result.title());
+      provenance.put("url",result.url());
+      if(!result.age().isBlank())provenance.put("age",result.age());
+      provenance.put("retrievedAt",clock.instant().toString());
+      provenance.put("upstreamVersionAbsent",true);
+      citations.add(new Citation(UUID.randomUUID(),citations.size()+1,"WEB_RESULT",digest(result.url()),"received-content-sha256:"+hash,webSearch.projectionVersion(),provenance,excerpt,hash));
+     }
     }catch(AssistantWebSearchClient.Failure failure){retrieval.put("web",failure.state());}
    }
    // Revalidate the currently public projection and owned attachment lifecycle
