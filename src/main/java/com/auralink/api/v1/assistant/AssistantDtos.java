@@ -1,6 +1,7 @@
 package com.auralink.api.v1.assistant;
 
 import com.auralink.assistant.AssistantRecords;
+import com.auralink.assistant.AssistantPage;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.List;
@@ -22,6 +23,7 @@ public final class AssistantDtos {
       String body,String state,UUID runId,Instant createdAt,List<UUID> attachmentIds) {}
    public record Run(UUID id,UUID sessionId,UUID branchId,String kind,String status,UUID inputMessageId,Instant createdAt,Instant updatedAt) {}
    public record History(UUID sessionId,UUID branchId,boolean includeHistory,List<Message> messages) {}
+   public record Workspace(Session session,Branch branch,AssistantPage<Message> messages,AssistantPage<Attachment> draftAttachments) {}
    public record Export(int schemaVersion,Instant exportedAt,boolean includeHistory,Session session,List<Branch> branches,
       List<Message> messages,List<Run> runs,List<Attachment> attachments) {}
    public static Session session(AssistantRecords.Session s) { return new Session(s.id(),s.title(),s.activeBranchId(),s.version(),s.summaryAutoEnabled(),s.status(),s.createdAt(),s.updatedAt()); }
