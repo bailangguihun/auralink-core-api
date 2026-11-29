@@ -65,6 +65,16 @@ public class AssistantController {
    @GetMapping("/sessions/{id}") public ResponseEntity<AssistantDtos.Session> session(@PathVariable UUID id) {
       long owner=owner(); return ok(AssistantDtos.session(store().session(owner,id)));
    }
+   @GetMapping(value="/sessions/{id}",params="includeWorkspace=true")
+   public ResponseEntity<AssistantDtos.Workspace> workspace(@PathVariable UUID id) {
+      long owner=owner();
+      var records=store();
+      var session=records.session(owner,id);
+      var branch=records.branch(owner,id,session.activeBranchId());
+      var messages=records.historyPage(owner,id,branch.id(),false,50,null).map(AssistantDtos::message);
+      var drafts=records.draftAttachmentPage(owner,id,50,null).map(AssistantDtos::draftAttachment);
+      return ok(new AssistantDtos.Workspace(AssistantDtos.session(session),AssistantDtos.branch(branch),messages,drafts));
+   }
    @PatchMapping("/sessions/{id}") public ResponseEntity<AssistantDtos.Session> update(@PathVariable UUID id,@Valid @RequestBody AssistantDtos.UpdateSession body) {
       long owner=owner(); return ok(AssistantDtos.session(store().updateSession(owner,id,body.expectedVersion(),body.title(),body.activeBranchId(),body.summaryAutoEnabled())));
    }

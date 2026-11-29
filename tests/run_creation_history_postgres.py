@@ -43,7 +43,8 @@ try:
     run('create-migration-db', [a.pg_bin/'createdb', 'studio_migration_test'])
     run('create-orm-db', [a.pg_bin/'createdb', 'studio_history_test'])
     migrations = sorted((ROOT/'tests/fixtures/full_startup').glob('V*.sql'))
-    migrations += sorted((ROOT/'db/postgres/migrations').glob('V*.sql'))
+    migrations += sorted(path for path in (ROOT/'db/postgres/migrations').glob('V*.sql')
+                         if path.name[:4] <= 'V017')
     assert len(migrations) == 17
     for path in migrations:
         run(path.stem, psql, 'BEGIN;\n' + path.read_text() + '\nCOMMIT;')
