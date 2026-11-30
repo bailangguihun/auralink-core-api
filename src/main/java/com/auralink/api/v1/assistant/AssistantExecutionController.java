@@ -46,6 +46,11 @@ public class AssistantExecutionController {
  @GetMapping("/sessions/{id}/summaries") public ResponseEntity<?> summaries(@PathVariable UUID id,@RequestParam(required=false)UUID branchId){long owner=owner();return ok(service().store().summaries(owner,id,branchId));}
  @GetMapping("/sessions/{id}/timeline") public ResponseEntity<?> timeline(@PathVariable UUID id,@RequestParam(required=false)UUID branchId,@RequestParam(defaultValue="false")boolean includeHistory){long owner=owner();return ok(service().store().timeline(owner,id,branchId,includeHistory).stream().map(AssistantExecutionDtos::timeline).toList());}
  @GetMapping("/sessions/{id}/runs/page") public ResponseEntity<?> runPage(@PathVariable UUID id,@RequestParam(required=false)UUID branchId,@RequestParam(defaultValue="false")boolean activeOnly,@RequestParam(defaultValue="50")int limit,@RequestParam(required=false)String cursor){long owner=owner();return ok(service().store().runPage(owner,id,branchId,activeOnly,limit,cursor).map(AssistantExecutionDtos::run));}
+ @GetMapping("/sessions/{id}/run-details")
+ public ResponseEntity<?> runDetails(@PathVariable UUID id,@RequestParam List<UUID> runIds){
+  long owner=owner();
+  return ok(service().store().runDetails(owner,id,runIds));
+ }
  @GetMapping("/sessions/{id}/summaries/page") public ResponseEntity<?> summaryPage(@PathVariable UUID id,@RequestParam(required=false)UUID branchId,@RequestParam(defaultValue="50")int limit,@RequestParam(required=false)String cursor){long owner=owner();return ok(service().store().summaryPage(owner,id,branchId,limit,cursor));}
  @GetMapping("/sessions/{id}/timeline/page") public ResponseEntity<?> timelinePage(@PathVariable UUID id,@RequestParam(required=false)UUID branchId,@RequestParam(defaultValue="false")boolean includeHistory,@RequestParam(defaultValue="50")int limit,@RequestParam(required=false)String cursor){long owner=owner();return ok(service().store().timelinePage(owner,id,branchId,includeHistory,limit,cursor).map(AssistantExecutionDtos::timeline));}
  @PostMapping("/sessions/{id}/messages/{message}/classification") public ResponseEntity<?> classify(@PathVariable UUID id,@PathVariable UUID message,@Valid @RequestBody AssistantExecutionDtos.Classification body){long owner=owner();return ok(service().store().classify(owner,id,message,body.requestKey(),body.expectedVersion(),body.label()));}

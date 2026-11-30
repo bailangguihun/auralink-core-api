@@ -77,7 +77,10 @@ public class AuthService {
 
    private AuthResponse responseFor(User user) {
       String token = this.jwtTokenProvider.generateToken(user);
-      return AuthResponse.builder().token(token).userId(user.getId()).username(user.getUsername()).fullName(user.getFullName()).build();
+      AuthResponse response = AuthResponse.builder().token(token).userId(user.getId())
+         .username(user.getUsername()).fullName(user.getFullName()).build();
+      response.setRole(user.getRole());
+      return response;
    }
 
    public AuthService(

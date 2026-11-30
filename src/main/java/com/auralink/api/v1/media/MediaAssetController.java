@@ -139,7 +139,8 @@ public class MediaAssetController {
          if (thumbnail != null) {
             return ResponseEntity.ok()
                .contentType(MediaType.IMAGE_JPEG)
-               .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic().immutable())
+               .cacheControl(thumbnail.adminManaged() ? CacheControl.noStore()
+                  : CacheControl.maxAge(Duration.ofHours(1)).cachePublic().immutable())
                .eTag(thumbnail.sha256())
                .body(thumbnail.bytes());
          }
@@ -193,7 +194,8 @@ public class MediaAssetController {
                      .toString()
                }
             ))
-         .cacheControl(CacheControl.maxAge(Duration.ofSeconds(this.properties.getPublicCacheSeconds())).cachePublic());
+         .cacheControl(content.asset().adminManaged() ? CacheControl.noStore()
+            : CacheControl.maxAge(Duration.ofSeconds(this.properties.getPublicCacheSeconds())).cachePublic());
       String sha256 = content.asset().contentSha256();
       if (sha256 != null && SHA256.matcher(sha256).matches()) {
          response.eTag("\"" + sha256.toLowerCase(Locale.ROOT) + "\"");

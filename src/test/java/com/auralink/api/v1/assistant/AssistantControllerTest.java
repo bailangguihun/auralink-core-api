@@ -68,6 +68,21 @@ class AssistantControllerTest {
       verify(store,times(2)).session(71,id);
       verifyNoMoreInteractions(store);
    }
+   @Test void executionDetailsAcceptCommaSeparatedIdsAndKeepTheResponsePrivate() throws Exception {
+      UUID session=UUID.randomUUID(),first=UUID.randomUUID(),second=UUID.randomUUID();
+      var execution=mock(AssistantExecutionService.class);
+      var executionStore=mock(AssistantExecutionStore.class);
+      when(execution.store()).thenReturn(executionStore);
+      when(executionStore.runDetails(71,session,List.of(first,second))).thenReturn(List.of(
+         new AssistantExecutionRecords.RunDetails(first,"test-model",1,"COMPLETED",null,List.of())));
+      var controller=new AssistantExecutionController(users,new AssistantExecutionRuntime(execution,null,"READY"),new ObjectMapper(),null);
+      MockMvcBuilders.standaloneSetup(controller).build().perform(get("/api/v1/assistant/sessions/"+session+"/run-details")
+         .param("runIds",first+","+second).param("ownerId","999"))
+         .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+         .andExpect(jsonPath("$[0].id").value(first.toString())).andExpect(jsonPath("$[0].modelKey").value("test-model"))
+         .andExpect(jsonPath("$[0].checkpoint").doesNotExist()).andExpect(jsonPath("$[1]").doesNotExist());
+      verify(executionStore).runDetails(71,session,List.of(first,second));
+   }
    @Test void workspaceReturnsTheActiveBranchAndFirstPrivatePagesOnlyWhenRequested() throws Exception {
       UUID session=UUID.randomUUID(),branch=UUID.randomUUID(),message=UUID.randomUUID(),attachmentId=UUID.randomUUID();
       Instant now=Instant.now();
