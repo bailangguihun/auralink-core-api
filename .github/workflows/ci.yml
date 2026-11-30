@@ -125,6 +125,7 @@ jobs:
         run: |
           python -B -m unittest discover -s tests -p 'test_r25_publish_retry.py'
           python -B -m unittest discover -s tests -p 'test_r25_candidate_transfer.py'
+          python -B -m unittest discover -s tests -p 'test_r25_candidate_pull.py'
 
       - name: Test read-only Knowledge asset preflight
         run: python -B -m unittest discover -s tests -p 'test_knowledge_assets.py'

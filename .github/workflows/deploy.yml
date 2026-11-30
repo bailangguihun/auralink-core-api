@@ -15,6 +15,9 @@ jobs:
       group: core-api-r25-artifact-staging
       cancel-in-progress: false
     timeout-minutes: 30
+    outputs:
+      artifact_id: ${{ steps.core_artifact.outputs.artifact-id }}
+      artifact_digest: ${{ steps.core_artifact.outputs.artifact-digest }}
     steps:
       - name: Require the release branch
         run: |
@@ -36,6 +39,7 @@ jobs:
           python3 -B -m unittest discover -s tests -p 'test_core_release_candidate.py' -v
           python3 -B -m unittest discover -s tests -p 'test_r25_publish_retry.py' -v
           python3 -B -m unittest discover -s tests -p 'test_r25_candidate_transfer.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_r25_candidate_pull.py' -v
       - name: Test and build the exact release source
         run: mvn -B -ntp clean package
       - name: Verify full application startup with isolated native PostgreSQL
@@ -81,6 +85,7 @@ jobs:
             --jar target/auralink-backend-0.0.1-SNAPSHOT.jar \
             --verification target/r25-artifact-verification.json
       - name: Retain this verified candidate
+        id: core_artifact
         uses: actions/upload-artifact@v4
         with:
           name: core-api-r25-staging-${{ github.sha }}
@@ -100,6 +105,9 @@ jobs:
     if: vars.R25_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 45
     concurrency:
       group: core-api-r25-production
@@ -118,6 +126,9 @@ jobs:
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
           SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
           SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CORE_ARTIFACT_ID: ${{ needs.stage.outputs.artifact_id }}
+          CORE_ARTIFACT_DIGEST: ${{ needs.stage.outputs.artifact_digest }}
         run: |
           set -Eeuo pipefail
           test "$GITHUB_REF" = refs/heads/release
@@ -141,15 +152,15 @@ jobs:
                   -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
           destination="$SERVER_USER@$SERVER_HOST"
           publisher=/root/autodl-tmp/artlive-r25-native-pg16/handoff-production-20260923T062101Z/operations/r25-publisher/core_publish.py
-          incoming="/root/autodl-tmp/auralink-core-deploy/incoming/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           identity="--commit $GITHUB_SHA --run-id $GITHUB_RUN_ID --run-attempt $GITHUB_RUN_ATTEMPT"
           ssh_to_r25=(ssh "${common[@]}" -p "$SERVER_PORT" "$destination")
           python3 -B scripts/r25-publish-retry.py --commit "$GITHUB_SHA" -- "${ssh_to_r25[@]}" \
             "timeout --signal=TERM --kill-after=10 30 /root/miniconda3/bin/python3 -B $publisher prepare-incoming $identity"
-          if ! bash scripts/r25-transfer-candidate.sh "$incoming" "$destination" "$SERVER_PORT" "${common[@]}"; then
-            echo 'R25 status CANDIDATE_TRANSFER_FAILED' >> "$GITHUB_STEP_SUMMARY"
+          if ! python3 -B scripts/r25-pull-candidate.py send "$CORE_ARTIFACT_ID" "$CORE_ARTIFACT_DIGEST" "${ssh_to_r25[@]}"; then
+            echo 'R25 status CANDIDATE_HTTPS_PULL_FAILED' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+          unset GITHUB_TOKEN
           publication_exit=0
           python3 -B scripts/r25-publish-retry.py --commit "$GITHUB_SHA" \
             --manifest candidate/core-release-candidate.json -- "${ssh_to_r25[@]}" \
