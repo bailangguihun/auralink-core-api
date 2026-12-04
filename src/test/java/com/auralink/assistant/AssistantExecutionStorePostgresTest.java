@@ -2,13 +2,20 @@ package com.auralink.assistant;
 
 import static com.auralink.assistant.AssistantExecutionRecords.*;
 import static org.junit.jupiter.api.Assertions.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -98,10 +105,9 @@ class AssistantExecutionStorePostgresTest {
  @Test void suspendedSummaryAdmissionKeepsExistingResultsAndAllowsExplicitResume(){var s=session(1);completed(s,"manual-summary-base");Runnable reject=()->{throw new AssistantFailure(503,"ASSISTANT_GENERATION_SUSPENDED","operator paused");};fail(503,()->store.summary(1,s.id(),s.activeBranchId(),"paused-summary","mock-text",Map.of(),3,reject));assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM assistant_runs WHERE kind='SUMMARY'",Integer.class));Run accepted=store.summary(1,s.id(),s.activeBranchId(),"paused-summary","mock-text",Map.of(),3,()->{});assertEquals(accepted.id(),store.summary(1,s.id(),s.activeBranchId(),"paused-summary","mock-text",Map.of(),3,reject).id());assertEquals(accepted.id(),store.summary(1,s.id(),s.activeBranchId(),"duplicate-summary","mock-text",Map.of(),3,reject).id());assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM assistant_runs WHERE kind='SUMMARY'",Integer.class));assertEquals("QUEUED",store.get(1,accepted.id()).status());}
  @Test void manualPauseRestartResumeUsesOneActualLoopbackExecution()throws Exception{
   Path root=Files.createTempDirectory("assistant-pause-fixture");Files.setPosixFilePermissions(root,java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));Path marker=root.resolve(AssistantGenerationControl.NAME),token=root.resolve("test-token");Files.writeString(token,"synthetic-internal-token-only");Files.setPosixFilePermissions(token,java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
-  var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);var posts=new java.util.concurrent.atomic.AtomicInteger();var json=new com.fasterxml.jackson.databind.ObjectMapper();String digest="a".repeat(64);
-  server.createContext("/internal/v1/assistant/models",exchange->{byte[] bytes=json.writeValueAsBytes(Map.of("contractVersion",1,"configSha256",digest,"models",List.of(Map.of("id","mock-text","enabled",true,"configured",true,"capabilities",Map.of("images",false)))));exchange.sendResponseHeaders(200,bytes.length);try(var out=exchange.getResponseBody()){out.write(bytes);}});
-  server.createContext("/internal/v1/assistant/executions",exchange->{if(exchange.getRequestURI().getPath().endsWith("/cancel")){exchange.sendResponseHeaders(404,-1);exchange.close();return;}posts.incrementAndGet();exchange.getRequestBody().readAllBytes();byte[] bytes="event: delta\ndata: {\"text\":\"synthetic answer\"}\n\nevent: done\ndata: {}\n\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);exchange.getResponseHeaders().set("Content-Type","text/event-stream");exchange.sendResponseHeaders(200,bytes.length);try(var out=exchange.getResponseBody()){out.write(bytes);}});server.start();
-  var p=new AssistantExecutionProperties();p.setEnabled(true);p.setAiBaseUrl("http://127.0.0.1:"+server.getAddress().getPort());p.setAllowLoopbackHttp(true);p.setInternalTokenFile(token.toString());p.setExpectedConfigSha256(digest);p.setPollInterval(Duration.ofMillis(50));
+  var posts=new AtomicInteger();var json=new ObjectMapper();String digest="a".repeat(64);
+  var server=startLoopbackAssistant(json,digest,posts);
+  var p=loopbackProperties(server,token,digest);
   try(var client=new AssistantAiClient(p,json)){
    var control=new AssistantGenerationControl(root);var s=session(1);var command=new AssistantExecutionService.Command(s.activeBranchId(),0,"pause-durable-key","synthetic question",List.of(),"mock-text",Map.of(),List.of());UUID id;
    try(var service=new AssistantExecutionService(store,base,org.mockito.Mockito.mock(AssistantAttachmentService.class),client,null,null,p,json,clock,control::state)){
@@ -111,6 +117,128 @@ class AssistantExecutionStorePostgresTest {
     resumed.tick();assertEquals(0,posts.get());assertEquals("QUEUED",store.get(1,id).status());Files.delete(marker);resumed.tick();long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);while(!store.get(1,id).terminal()&&System.nanoTime()<deadline)Thread.sleep(20);assertEquals("COMPLETED",store.get(1,id).status());assertEquals("synthetic answer",store.get(1,id).checkpoint());assertEquals(1,posts.get());resumed.tick();assertEquals(1,posts.get());assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM assistant_runs",Integer.class));
    }
   }finally{server.stop(0);try(var paths=Files.walk(root)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}}
+ }
+
+ @Test void maintenanceDrainPreservesQueuedWorkAcrossRestartAndResumesOnce(@TempDir Path directory) throws Exception {
+  var root = Files.createDirectory(directory.resolve("owned"),
+      PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+  var token = Files.createFile(root.resolve("test-token"),
+      PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+  Files.writeString(token, "synthetic-internal-token-only");
+  var marker = root.resolve(".assistant-maintenance-drain-v1");
+  var posts = new AtomicInteger();
+  var json = new ObjectMapper();
+  String digest = "a".repeat(64);
+  var server = startLoopbackAssistant(json, digest, posts);
+  var properties = loopbackProperties(server, token, digest);
+
+  try (var client = new AssistantAiClient(properties, json)) {
+   var queuedSession = session(1);
+   var unusedSession = session(1);
+   var queued = new AssistantExecutionService.Command(queuedSession.activeBranchId(), 0,
+       "maintenance-queued", "synthetic question", List.of(), "mock-text", Map.of(), List.of());
+   var fresh = new AssistantExecutionService.Command(unusedSession.activeBranchId(), 0,
+       "maintenance-new", "new question", List.of(), "mock-text", Map.of(), List.of());
+   Run before;
+   try (var running = new AssistantExecutionService(store, base,
+       org.mockito.Mockito.mock(AssistantAttachmentService.class), client, null, null,
+       properties, json, clock, null, new AssistantGenerationControl(root)::state,
+       new AssistantMaintenanceDrain(root))) {
+    assertEquals("OPEN", running.maintenanceDrainStatus().state().toString());
+    before = running.admit(1, queuedSession.id(), queued).run();
+    assertEquals("QUEUED", before.status());
+    Files.createFile(marker, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+    Files.writeString(marker, "ArtLIVE Assistant maintenance drain v1\n");
+    running.tick();
+    assertEquals("DRAINED", running.maintenanceDrainStatus().state().toString());
+    assertEquals(before, store.get(1, before.id()));
+   }
+
+   try (var restarted = new AssistantExecutionService(store, base,
+       org.mockito.Mockito.mock(AssistantAttachmentService.class), client, null, null,
+       properties, json, clock, null, new AssistantGenerationControl(root)::state,
+       new AssistantMaintenanceDrain(root))) {
+    assertEquals("DRAINED", restarted.maintenanceDrainStatus().state().toString());
+    assertEquals("ASSISTANT_GENERATION_SUSPENDED",
+        fail(503, () -> restarted.admit(1, unusedSession.id(), fresh)).code());
+    assertEquals("ASSISTANT_GENERATION_SUSPENDED",
+        fail(503, () -> restarted.retrieval(1, unusedSession.id(), fresh)).code());
+    var replay = restarted.admit(1, queuedSession.id(), queued);
+    assertTrue(replay.replay());
+    assertEquals(before.id(), replay.run().id());
+    restarted.tick();
+    assertEquals(before, store.get(1, before.id()));
+    assertEquals(0, posts.get());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM assistant_runs", Integer.class));
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM assistant_messages", Integer.class));
+
+    Files.delete(marker);
+    assertEquals("OPEN", restarted.maintenanceDrainStatus().state().toString());
+    restarted.tick();
+    Run completed = awaitTerminal(before.id());
+    assertEquals("COMPLETED", completed.status());
+    assertEquals("synthetic answer", completed.checkpoint());
+    assertEquals(1, posts.get());
+    restarted.tick();
+    assertEquals(1, posts.get());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM assistant_runs", Integer.class));
+   }
+  } finally {
+   server.stop(0);
+  }
+ }
+
+ private Run awaitTerminal(UUID id) throws InterruptedException {
+  long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+  Run run = store.get(1, id);
+  while (!run.terminal() && System.nanoTime() < deadline) {
+   Thread.sleep(20);
+   run = store.get(1, id);
+  }
+  return run;
+ }
+
+ private static HttpServer startLoopbackAssistant(ObjectMapper json, String digest, AtomicInteger posts)
+     throws IOException {
+  var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+  server.createContext("/internal/v1/assistant/models", exchange -> {
+   byte[] bytes = json.writeValueAsBytes(Map.of("contractVersion", 1, "configSha256", digest,
+       "models", List.of(Map.of("id", "mock-text", "enabled", true, "configured", true,
+           "capabilities", Map.of("images", false)))));
+   exchange.sendResponseHeaders(200, bytes.length);
+   try (var out = exchange.getResponseBody()) {
+    out.write(bytes);
+   }
+  });
+  server.createContext("/internal/v1/assistant/executions", exchange -> {
+   if (exchange.getRequestURI().getPath().endsWith("/cancel")) {
+    exchange.sendResponseHeaders(404, -1);
+    exchange.close();
+    return;
+   }
+   posts.incrementAndGet();
+   exchange.getRequestBody().readAllBytes();
+   byte[] bytes = "event: delta\ndata: {\"text\":\"synthetic answer\"}\n\nevent: done\ndata: {}\n\n"
+       .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+   exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+   exchange.sendResponseHeaders(200, bytes.length);
+   try (var out = exchange.getResponseBody()) {
+    out.write(bytes);
+   }
+  });
+  server.start();
+  return server;
+ }
+
+ private static AssistantExecutionProperties loopbackProperties(HttpServer server, Path token, String digest) {
+  var properties = new AssistantExecutionProperties();
+  properties.setEnabled(true);
+  properties.setAiBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
+  properties.setAllowLoopbackHttp(true);
+  properties.setInternalTokenFile(token.toString());
+  properties.setExpectedConfigSha256(digest);
+  properties.setPollInterval(Duration.ofMillis(50));
+  return properties;
  }
  @Test void executingSummaryRemainsExecutingWhenNewChatArrives(){var s=session(1);completed(s,"summary-start");var summary=store.summary(1,s.id(),s.activeBranchId(),"running-summary","mock-text",Map.of());var executing=claim(s);var chat=store.admit(1,command(s,"waiting-chat","new"));assertEquals(summary.id(),executing.id());assertEquals("EXECUTING",store.get(1,executing.id()).status());assertTrue(store.claim(1,s.id(),"other",Duration.ofSeconds(5)).isEmpty());finish(executing,"COMPLETED","summary result");assertEquals(chat.run().id(),claim(s).id());}
  @Test void summaryFailuresRequireExplicitRetryAndKeepSeparateRunAccounting(){var s=session(1);completed(s,"summary-failure-base");var summary=store.summary(1,s.id(),s.activeBranchId(),"failed-summary-one","mock-text",Map.of());var r=claim(s);finish(r,"FAILED","");assertEquals(summary.id(),store.summary(1,s.id(),s.activeBranchId(),"failed-summary-two","mock-text",Map.of()).id());long version=base.branches(1,s.id()).get(0).version();var retried=store.retry(1,r.id(),"summary-explicit-retry",version,true).run();assertEquals("SUMMARY",retried.kind());assertEquals(retried.id(),jdbc.queryForObject("SELECT current_run_id FROM assistant_summaries",UUID.class));assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM assistant_runs WHERE kind='SUMMARY'",Integer.class));}

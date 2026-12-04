@@ -16,6 +16,7 @@ public final class AssistantExecutionService implements AutoCloseable {
  private final AssistantAiClient ai;private final AssistantArtworkRead artworks;private final CatalogMediaService media;private final AssistantExecutionProperties p;private final ObjectMapper json;private final Clock clock;private final AssistantWebSearchClient webSearch;
  private volatile Map<String,Object> registry;
  private final java.util.function.Supplier<String> generationControl;
+ private final AssistantMaintenanceDrain maintenance;
  private final String worker=UUID.randomUUID().toString();
  private final ScheduledExecutorService scheduler=Executors.newScheduledThreadPool(2,thread("assistant-scheduler"));
  private final ExecutorService workers;private final Semaphore capacity;private final ConcurrentHashMap<UUID,Long> active=new ConcurrentHashMap<>();private volatile boolean closed;
@@ -26,14 +27,36 @@ public final class AssistantExecutionService implements AutoCloseable {
   this(store,foundation,attachments,ai,artworks,media,p,json,clock,null,generationControl);
  }
  public AssistantExecutionService(AssistantExecutionStore store,AssistantStore foundation,AssistantAttachmentService attachments,AssistantAiClient ai,AssistantArtworkRead artworks,CatalogMediaService media,AssistantExecutionProperties p,ObjectMapper json,Clock clock,AssistantWebSearchClient webSearch,java.util.function.Supplier<String> generationControl){
+  this(store,foundation,attachments,ai,artworks,media,p,json,clock,webSearch,generationControl,AssistantMaintenanceDrain.alwaysOpen());
+ }
+ public AssistantExecutionService(AssistantExecutionStore store, AssistantStore foundation, AssistantAttachmentService attachments,
+    AssistantAiClient ai, AssistantArtworkRead artworks, CatalogMediaService media, AssistantExecutionProperties p,
+    ObjectMapper json, Clock clock, AssistantWebSearchClient webSearch,
+    java.util.function.Supplier<String> generationControl, AssistantMaintenanceDrain maintenance) {
   this.generationControl=Objects.requireNonNull(generationControl);
+  this.maintenance=Objects.requireNonNull(maintenance);
   this.store=store;this.foundation=foundation;this.attachments=attachments;this.ai=ai;this.artworks=artworks;this.media=media;this.p=p;this.json=json;this.clock=clock;this.webSearch=webSearch;
   workers=Executors.newFixedThreadPool(p.getConcurrency(),thread("assistant-execution"));capacity=new Semaphore(p.getConcurrency());
  }
  private static java.util.concurrent.ThreadFactory thread(String name){return r->{Thread t=new Thread(r,name);t.setDaemon(true);return t;};}
- public String generationState(){return generationControl.get();}
+ public AssistantMaintenanceDrain.Snapshot maintenanceDrainStatus() {
+  return maintenance.status();
+ }
+ public String generationState() {
+  String expenseState = generationControl.get();
+  if (!"AVAILABLE".equals(expenseState)) {
+   return expenseState;
+  }
+  return switch (maintenanceDrainStatus().state()) {
+   case OPEN -> expenseState;
+   case DRAINING, DRAINED -> "ASSISTANT_GENERATION_SUSPENDED";
+   case CONTROL_UNAVAILABLE -> "ASSISTANT_GENERATION_CONTROL_UNAVAILABLE";
+  };
+ }
  public boolean generationAvailable(){return "AVAILABLE".equals(generationState());}
- private void requireGeneration(){String state=generationState();if(!"AVAILABLE".equals(state))throw new AssistantFailure(503,state,"Assistant generation is suspended; existing history and attachments remain available");}
+ // Owned executions keep their maintenance permits until they finish. The existing
+ // expense control still governs dispatch within those executions.
+ private void requireGeneration(){String state=generationControl.get();if(!"AVAILABLE".equals(state))throw new AssistantFailure(503,state,"Assistant generation is suspended; existing history and attachments remain available");}
  public void start(){scheduler.scheduleWithFixedDelay(this::tick,50,p.getPollInterval().toMillis(),TimeUnit.MILLISECONDS);}
  public Map<String,Object> models(){Map<String,Object> result=new LinkedHashMap<>(ai.models());result.put("webSearch",Map.of("state",webSearch==null?"NOT_CONFIGURED":"AVAILABLE"));registry=result;return result;}
  @SuppressWarnings("unchecked") private Map<String,Object> model(String id){
@@ -70,20 +93,99 @@ public final class AssistantExecutionService implements AutoCloseable {
   if(images>4)throw new AssistantFailure(422,"ASSISTANT_IMAGE_LIMIT","The selected context exceeds four images");
   if(images>0&&!Boolean.TRUE.equals(map(selected.get("capabilities")).get("images")))throw new AssistantFailure(422,"ASSISTANT_IMAGES_UNSUPPORTED","The selected model does not accept images");
  }
- public Accepted admit(long owner,UUID session,Command c){var command=command(owner,session,c);var replay=store.replayAdmission(owner,command);if(replay.isPresent())return replay.get();requireGeneration();validateInput(owner,command);return store.admit(owner,command);}
- public Accepted retry(long owner,UUID id,String key,long version,boolean acknowledge){var replay=store.replayRetry(owner,id,key,version,acknowledge);if(replay.isPresent())return replay.get();requireGeneration();Run previous=store.get(owner,id);if(!previous.kind().equals("RETRIEVAL"))model(previous.modelId());if(!p.getExpectedConfigSha256().equals(previous.options().get("configSha256")))throw AssistantFailure.conflict("Retry requires the original model configuration");return store.retry(owner,id,key,version,acknowledge);}
+ public Accepted admit(long owner, UUID session, Command c) {
+  var command = command(owner, session, c);
+  var replay = store.replayAdmission(owner, command);
+  if (replay.isPresent()) {
+   return replay.get();
+  }
+  try (var admission = maintenance.requireAdmission()) {
+   requireGeneration();
+   validateInput(owner, command);
+   return store.admit(owner, command);
+  }
+ }
+ public Accepted retry(long owner, UUID id, String key, long version, boolean acknowledge) {
+  var replay = store.replayRetry(owner, id, key, version, acknowledge);
+  if (replay.isPresent()) {
+   return replay.get();
+  }
+  try (var admission = maintenance.requireAdmission()) {
+   requireGeneration();
+   Run previous = store.get(owner, id);
+   if (!previous.kind().equals("RETRIEVAL")) {
+    model(previous.modelId());
+   }
+   if (!p.getExpectedConfigSha256().equals(previous.options().get("configSha256"))) {
+    throw AssistantFailure.conflict("Retry requires the original model configuration");
+   }
+   return store.retry(owner, id, key, version, acknowledge);
+  }
+ }
  public AssistantRecords.Branch revise(long owner,UUID session,UUID message,UUID branch,long version,String key,String text){return foundation.reviseMessage(owner,session,branch,message,version,key,text);}
  public Accepted executeEdited(long owner,UUID session,Command c){
   Admission command=command(owner,session,c);if(!command.attachmentIds().isEmpty())throw AssistantFailure.invalid("Edited execution reuses its persisted image references");
-  var replay=store.replayEditedInput(owner,command);if(replay.isPresent())return replay.get();requireGeneration();
-  var branch=foundation.branches(owner,session).stream().filter(b->b.id().equals(c.branchId())).findFirst().orElseThrow(AssistantFailure::notFound);
-  var head=foundation.history(owner,session,c.branchId(),false,1).stream().filter(m->m.id().equals(branch.headMessageId())).findFirst().orElseThrow(AssistantFailure::notFound);
-  validateInput(owner,command);return store.admitEdited(owner,new Admission(session,c.branchId(),c.expectedVersion(),c.requestKey(),c.text(),head.attachmentIds(),c.modelKey(),command.options()));
+  var replay = store.replayEditedInput(owner, command);
+  if (replay.isPresent()) {
+   return replay.get();
+  }
+  try (var admission = maintenance.requireAdmission()) {
+   requireGeneration();
+   var branch = foundation.branches(owner, session).stream().filter(b -> b.id().equals(c.branchId()))
+      .findFirst().orElseThrow(AssistantFailure::notFound);
+   var head = foundation.history(owner, session, c.branchId(), false, 1).stream()
+      .filter(m -> m.id().equals(branch.headMessageId())).findFirst().orElseThrow(AssistantFailure::notFound);
+   validateInput(owner, command);
+   return store.admitEdited(owner, new Admission(session, c.branchId(), c.expectedVersion(), c.requestKey(),
+      c.text(), head.attachmentIds(), c.modelKey(), command.options()));
+  }
  }
- public Accepted choice(long owner,UUID id,String card,String option,Command c){UUID session=store.ownedSessionForRequest(owner,id);Admission replayCommand=command(owner,session,c);var replay=store.replayChoice(owner,id,card,option,replayCommand);if(replay.isPresent())return replay.get();requireGeneration();Run source=store.get(owner,id);var selected=store.choices(owner,id).stream().filter(x->x.id().equals(card)).findFirst().orElseThrow(AssistantFailure::notFound);var selection=selected.options().stream().filter(x->x.id().equals(option)).findFirst().orElseThrow(AssistantFailure::notFound);Command normalized=new Command(c.branchId(),c.expectedVersion(),c.requestKey(),selection.text(),c.attachmentIds(),c.modelKey(),c.retrieval(),c.artworkRefs());Admission command=command(owner,source.sessionId(),normalized);validateInput(owner,command);return store.choice(owner,id,card,option,command);}
- public Run summary(long owner,UUID session,UUID branch,String key){foundation.session(owner,session);return store.summary(owner,session,branch,key,"",Map.of("promptVersion","assistant-summary-v1"),p.getMaxSummaryPerHour(),this::requireGeneration);}
- public Accepted retrieval(long owner,UUID session,Command c){Admission command=command(owner,session,c);return store.retrieval(owner,command);}
- public Run cancel(long owner,UUID id){var result=store.cancel(owner,id);ai.cancel(id);return result;}
+ public Accepted choice(long owner, UUID id, String card, String option, Command c) {
+  UUID session = store.ownedSessionForRequest(owner, id);
+  Admission replayCommand = command(owner, session, c);
+  var replay = store.replayChoice(owner, id, card, option, replayCommand);
+  if (replay.isPresent()) {
+   return replay.get();
+  }
+  try (var admission = maintenance.requireAdmission()) {
+   requireGeneration();
+   Run source = store.get(owner, id);
+   var selected = store.choices(owner, id).stream().filter(x -> x.id().equals(card))
+      .findFirst().orElseThrow(AssistantFailure::notFound);
+   var selection = selected.options().stream().filter(x -> x.id().equals(option))
+      .findFirst().orElseThrow(AssistantFailure::notFound);
+   Command normalized = new Command(c.branchId(), c.expectedVersion(), c.requestKey(), selection.text(),
+      c.attachmentIds(), c.modelKey(), c.retrieval(), c.artworkRefs());
+   Admission command = command(owner, source.sessionId(), normalized);
+   validateInput(owner, command);
+   return store.choice(owner, id, card, option, command);
+  }
+ }
+ public Run summary(long owner, UUID session, UUID branch, String key) {
+  foundation.session(owner, session);
+  try (var admission = maintenance.deferredAdmission()) {
+   return store.summary(owner, session, branch, key, "", Map.of("promptVersion", "assistant-summary-v1"),
+      p.getMaxSummaryPerHour(), () -> {
+       requireGeneration();
+       admission.begin();
+      });
+  }
+ }
+ public Accepted retrieval(long owner, UUID session, Command c) {
+  Admission command = command(owner, session, c);
+  try (var admission = maintenance.deferredAdmission()) {
+   return store.retrieval(owner, command, admission::begin);
+  }
+ }
+ public Run cancel(long owner, UUID id) {
+  var result = store.cancel(owner, id);
+  try (var cancellation = maintenance.tryCancellation(() -> active.containsKey(id))) {
+   if (cancellation != null) {
+    ai.cancel(id);
+   }
+  }
+  return result;
+ }
  public List<AssistantArtworkRead.Artwork> search(long owner,String query){if(artworks==null)throw unavailable();return artworks.search(query,List.of(),10);}
  private AssistantArtworkRead.Artwork artwork(ArtworkRef ref){if(artworks==null)throw unavailable();return artworks.require(ref.artworkId(),ref.expectedBatchId(),ref.expectedRevision());}
  private static AssistantFailure unavailable(){return new AssistantFailure(503,"ASSISTANT_ARTWORK_UNAVAILABLE","Platform artwork retrieval is unavailable");}
@@ -95,16 +197,83 @@ public final class AssistantExecutionService implements AutoCloseable {
    if(!generationAvailable())return;
    if(p.isAutomaticSummaries())for(var candidate:store.automaticSummaryCandidates(p.getSummaryTurnThreshold(),p.getSummaryIdle(),10))try{summary(candidate.owner(),candidate.sessionId(),candidate.branchId(),"auto-summary:"+candidate.headMessageId());}catch(AssistantFailure ignored){}
    for(var pending:store.pendingSessions(50)){
-    if(!generationAvailable())break;
-    if(!capacity.tryAcquire())break;
-    try{Optional<Run> run=store.claim(pending.owner(),pending.sessionId(),worker,p.getLease());if(run.isEmpty()){capacity.release();continue;}active.put(run.get().id(),pending.owner());workers.execute(()->execute(pending.owner(),run.get()));}catch(RuntimeException failure){capacity.release();throw failure;}
+    if (!generationAvailable() || !dispatch(pending)) {
+     break;
+    }
    }
   }catch(RuntimeException ignored){/* Database outage stops dispatch. Durable leases recover after connectivity returns. */}
  }
+ private boolean dispatch(Pending pending) {
+  var permit = maintenance.tryDispatch();
+  if (permit == null) {
+   return false;
+  }
+  if (!capacity.tryAcquire()) {
+   permit.close();
+   return false;
+  }
+  Run claimed = null;
+  boolean submitted = false;
+  try {
+   claimed = store.claim(pending.owner(), pending.sessionId(), worker, p.getLease()).orElse(null);
+   if (claimed == null) {
+    return true;
+   }
+   active.put(claimed.id(), pending.owner());
+   workers.execute(new OwnedExecution(pending.owner(), claimed, permit));
+   submitted = true;
+   return true;
+  } finally {
+   if (!submitted) {
+    releaseDispatch(claimed, permit);
+   }
+  }
+ }
+
+ private final class OwnedExecution implements Runnable {
+  private final long owner;
+  private final Run run;
+  private final AssistantMaintenanceDrain.Permit permit;
+
+  private OwnedExecution(long owner, Run run, AssistantMaintenanceDrain.Permit permit) {
+   this.owner = owner;
+   this.run = run;
+   this.permit = permit;
+  }
+
+  @Override public void run() {
+   try {
+    execute(owner, run);
+   } finally {
+    release();
+   }
+  }
+
+  private void release() {
+   releaseDispatch(run, permit);
+  }
+ }
+
+ private void releaseDispatch(Run run, AssistantMaintenanceDrain.Permit permit) {
+  if (run != null) {
+   active.remove(run.id());
+  }
+  capacity.release();
+  permit.close();
+ }
+
  private void execute(long owner,Run claimed){
   AtomicReference<Run> run=new AtomicReference<>(claimed);AtomicReference<String> text=new AtomicReference<>("");AtomicBoolean terminal=new AtomicBoolean();AtomicReference<Map<String,Object>> usage=new AtomicReference<>(Map.of("available",false));AtomicReference<List<ChoiceCard>> choices=new AtomicReference<>(List.of());List<Citation> citations=new ArrayList<>();AtomicBoolean sourcesObserved=new AtomicBoolean();
-  var heartbeat=scheduler.scheduleWithFixedDelay(()->{try{store.heartbeat(owner,claimed.id(),claimed.fence(),worker,p.getLease());}catch(RuntimeException revoked){ai.closeStream(claimed.id());}},Math.max(100,p.getLease().toMillis()/3),Math.max(100,p.getLease().toMillis()/3),TimeUnit.MILLISECONDS);
+  ScheduledFuture<?> heartbeat = null;
   try{
+   long heartbeatInterval = Math.max(100, p.getLease().toMillis() / 3);
+   heartbeat = scheduler.scheduleWithFixedDelay(() -> {
+    try {
+     store.heartbeat(owner, claimed.id(), claimed.fence(), worker, p.getLease());
+    } catch (RuntimeException revoked) {
+     ai.closeStream(claimed.id());
+    }
+   }, heartbeatInterval, heartbeatInterval, TimeUnit.MILLISECONDS);
    requireGeneration();
    if(!p.getExpectedConfigSha256().equals(claimed.options().get("configSha256")))throw new AssistantFailure(409,"ASSISTANT_CONFIG_CHANGED","Saved configuration is no longer available");
    var selected=claimed.kind().equals("RETRIEVAL")?Map.<String,Object>of():model(claimed.modelId());var preparation=new AssistantArtworkDeadline();var context=buildContext(owner,claimed,selected,preparation);Map<String,Object> retrieval=new LinkedHashMap<>();Map<String,Object> requested=map(claimed.options().get("retrieval"));
@@ -204,7 +373,11 @@ public final class AssistantExecutionService implements AutoCloseable {
    if(error instanceof InterruptedException)Thread.currentThread().interrupt();
    try{Run latest=store.get(owner,claimed.id());if(!latest.terminal()){String state=latest.dispatchedAt()!=null||latest.retrievalDispatchedAt()!=null?"INTERRUPTED":"FAILED";String code=error instanceof AssistantFailure f?f.code():"ASSISTANT_EXECUTION_INTERRUPTED";store.complete(owner,claimed.id(),claimed.fence(),worker,state,latest.checkpoint(),sourcesObserved.get()?citations:List.of(),usage.get(),List.of(),code);}}catch(RuntimeException ignored){/* On unavailable persistence the durable lease expires; never resend. */}
    ai.cancel(claimed.id());
-  }finally{heartbeat.cancel(false);active.remove(claimed.id());capacity.release();}
+  }finally{
+   if (heartbeat != null) {
+    heartbeat.cancel(false);
+   }
+  }
  }
  private record Context(List<Map<String,Object>> messages,Map<String,Object> manifest,String query){}
  private Context buildContext(long owner,Run run,Map<String,Object> selected,AssistantArtworkDeadline preparation){
@@ -269,5 +442,14 @@ public final class AssistantExecutionService implements AutoCloseable {
  @SuppressWarnings("unchecked") public static Map<String,Object> map(Object value){return value instanceof Map<?,?>?(Map<String,Object>)value:Map.of();}
  @SuppressWarnings("unchecked") private static List<Object> list(Object value){return value instanceof List<?>?(List<Object>)value:List.of();}
  private static AssistantFailure protocol(){return new AssistantFailure(502,"ASSISTANT_PROTOCOL_ERROR","Assistant stream contract was not satisfied");}
- @Override public void close(){closed=true;scheduler.shutdownNow();active.keySet().forEach(ai::closeStream);workers.shutdownNow();/* Leave unresolved intent durable for lease-based recovery; no automatic resubmission. */}
+ @Override public void close() {
+  closed = true;
+  maintenance.shutdown();
+  scheduler.shutdownNow();
+  active.keySet().forEach(ai::closeStream);
+  // Unresolved intent remains durable for lease-based recovery.
+  for (Runnable neverStarted : workers.shutdownNow()) {
+   ((OwnedExecution) neverStarted).release();
+  }
+ }
 }
