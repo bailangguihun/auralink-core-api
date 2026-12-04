@@ -8,6 +8,7 @@ import com.auralink.config.properties.CriticProperties;
 import com.auralink.critic.provider.CriticEvaluationProvider;
 import com.auralink.critic.provider.CriticProviderException;
 import com.auralink.critic.service.CriticResponseValidator;
+import com.auralink.critic.service.PaintingCritiqueAdmission;
 import com.auralink.entity.User;
 import com.auralink.service.CurrentUserService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,6 +37,7 @@ public class PostgresPaintingCritiqueService {
    private final CriticResponseValidator validator;
    private final ThreadPoolTaskExecutor executor;
    private final ObjectMapper mapper;
+   private final PaintingCritiqueAdmission admissionControl;
 
    public PostgresPaintingCritiqueService(
       CurrentUserService users,
@@ -47,7 +49,8 @@ public class PostgresPaintingCritiqueService {
       CriticEvaluationProvider provider,
       CriticResponseValidator validator,
       ThreadPoolTaskExecutor executor,
-      ObjectMapper mapper
+      ObjectMapper mapper,
+      PaintingCritiqueAdmission admissionControl
    ) {
       this.users = users;
       this.catalog = catalog;
@@ -59,6 +62,7 @@ public class PostgresPaintingCritiqueService {
       this.validator = validator;
       this.executor = executor;
       this.mapper = mapper;
+      this.admissionControl = admissionControl;
    }
 
    public boolean submissionAvailable() {
@@ -66,6 +70,10 @@ public class PostgresPaintingCritiqueService {
    }
 
    public PostgresPaintingCritiqueService.Submission submit(String paintingId, String requestedProfile) {
+      return this.admissionControl.admit(() -> this.submitAdmitted(paintingId, requestedProfile));
+   }
+
+   private PostgresPaintingCritiqueService.Submission submitAdmitted(String paintingId, String requestedProfile) {
       this.requireEnabled();
       User owner = this.users.requireCurrentUser();
       CatalogReadStore.CatalogPainting painting = this.requirePainting(paintingId);
@@ -97,7 +105,7 @@ public class PostgresPaintingCritiqueService {
       PostgresCatalogCriticStore.Admission admitted = admission;
       if (admitted.dispatchRequired()) {
          try {
-            this.executor.execute(() -> this.execute(admitted.task().publicId()));
+            this.admissionControl.dispatch(this.executor, () -> this.execute(admitted.task().publicId()));
          } catch (TaskRejectedException exception) {
             this.store
                .claim(admitted.task().publicId(), this.properties.getOverallDeadline())

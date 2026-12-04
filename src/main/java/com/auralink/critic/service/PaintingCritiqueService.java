@@ -36,6 +36,7 @@ public class PaintingCritiqueService {
    private final CriticResponseValidator validator;
    private final MediaAssetStorageService storage;
    private final ThreadPoolTaskExecutor executor;
+   private final PaintingCritiqueAdmission admissionControl;
 
    public PaintingCritiqueService(
       CurrentUserService users,
@@ -45,7 +46,8 @@ public class PaintingCritiqueService {
       CriticEvaluationProvider provider,
       CriticResponseValidator validator,
       MediaAssetStorageService storage,
-      @Qualifier("criticTaskExecutor") ThreadPoolTaskExecutor executor
+      @Qualifier("criticTaskExecutor") ThreadPoolTaskExecutor executor,
+      PaintingCritiqueAdmission admissionControl
    ) {
       this.users = users;
       this.paintings = paintings;
@@ -55,6 +57,7 @@ public class PaintingCritiqueService {
       this.validator = validator;
       this.storage = storage;
       this.executor = executor;
+      this.admissionControl = admissionControl;
    }
 
    public boolean submissionAvailable() {
@@ -62,6 +65,10 @@ public class PaintingCritiqueService {
    }
 
    public PaintingCritiqueService.Submission submit(String paintingId, String requestedProfile) {
+      return this.admissionControl.admit(() -> this.submitAdmitted(paintingId, requestedProfile));
+   }
+
+   private PaintingCritiqueService.Submission submitAdmitted(String paintingId, String requestedProfile) {
       this.requireEnabled();
       User owner = this.users.requireCurrentUser();
       Painting painting = this.paintings.requireActivePainting(paintingId);
@@ -92,7 +99,7 @@ public class PaintingCritiqueService {
       PaintingCritiqueTaskStore.Admission admitted = admission;
       if (admitted.dispatchRequired()) {
          try {
-            this.executor.execute(() -> this.execute(admitted.task().getPublicId()));
+            this.admissionControl.dispatch(this.executor, () -> this.execute(admitted.task().getPublicId()));
          } catch (TaskRejectedException rejected) {
             this.store
                .claim(admitted.task().getPublicId(), this.properties.getOverallDeadline())
