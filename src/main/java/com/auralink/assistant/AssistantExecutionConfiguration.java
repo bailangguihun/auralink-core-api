@@ -2,6 +2,7 @@ package com.auralink.assistant;
 
 import com.auralink.catalogread.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Path;
 import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -32,7 +33,14 @@ public class AssistantExecutionConfiguration {
     AssistantWebSearchProperties webProperties=Binder.get(environment).bind("auralink.assistant.web-search",Bindable.of(AssistantWebSearchProperties.class)).orElseGet(AssistantWebSearchProperties::new);
     if(webProperties.isEnabled()&&webSearchReady(store,client))webSearch=new AssistantWebSearchClient(webProperties,json);
    }catch(RuntimeException unavailable){webSearch=null;/* Optional search misconfiguration must not erase model/history availability. */}
-   var jdbc=reads.getIfAvailable();var service=new AssistantExecutionService(store,foundation,attachment,client,jdbc==null?null:new AssistantArtworkRead(jdbc),media.getIfAvailable(),p,json,Clock.systemUTC(),webSearch,new AssistantGenerationControl(java.nio.file.Path.of(base.getAttachmentRoot()))::state);service.start();return new AssistantExecutionRuntime(service,client,webSearch,"READY");
+   var jdbc = reads.getIfAvailable();
+   Path privateRoot = Path.of(base.getAttachmentRoot());
+   var generationControl = new AssistantGenerationControl(privateRoot);
+   var service = new AssistantExecutionService(store, foundation, attachment, client,
+      jdbc == null ? null : new AssistantArtworkRead(jdbc), media.getIfAvailable(), p, json, Clock.systemUTC(),
+      webSearch, generationControl::state, new AssistantMaintenanceDrain(privateRoot));
+   service.start();
+   return new AssistantExecutionRuntime(service, client, webSearch, "READY");
   }catch(RuntimeException misconfigured){if(client!=null)client.close();if(webSearch!=null)webSearch.close();return new AssistantExecutionRuntime(null,null,"ASSISTANT_EXECUTION_MISCONFIGURED");}
  }
  /** Older AI registries and the existing two-type database are not web-ready. */

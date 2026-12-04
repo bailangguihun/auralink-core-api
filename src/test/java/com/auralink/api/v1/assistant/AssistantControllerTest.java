@@ -45,6 +45,24 @@ class AssistantControllerTest {
       var controller=new AssistantController(users,stores,attachments,new ObjectMapper().findAndRegisterModules());org.springframework.test.util.ReflectionTestUtils.setField(controller,"execution",new AssistantExecutionRuntime(service,null,"READY"));
       var paused=MockMvcBuilders.standaloneSetup(controller).build();paused.perform(get("/api/v1/assistant/status")).andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true)).andExpect(jsonPath("$.executionAvailable").value(true)).andExpect(jsonPath("$.generationAvailable").value(false)).andExpect(jsonPath("$.generationState").value("ASSISTANT_GENERATION_SUSPENDED"));verifyNoInteractions(attachment);
    }
+   @Test void userStatusProjectsAllGenerationFlagsFromTheSameStateRead() throws Exception {
+      var service = mock(AssistantExecutionService.class);
+      var properties = new AssistantExecutionProperties();
+      properties.setAutomaticSummaries(true);
+      when(service.properties()).thenReturn(properties);
+      when(service.generationState()).thenReturn("AVAILABLE", "ASSISTANT_GENERATION_SUSPENDED");
+      var controller = new AssistantController(users, stores, attachments, new ObjectMapper().findAndRegisterModules());
+      org.springframework.test.util.ReflectionTestUtils.setField(controller, "execution",
+         new AssistantExecutionRuntime(service, null, "READY"));
+
+      MockMvcBuilders.standaloneSetup(controller).build().perform(get("/api/v1/assistant/status"))
+         .andExpect(status().isOk())
+         .andExpect(jsonPath("$.generationState").value("AVAILABLE"))
+         .andExpect(jsonPath("$.generationAvailable").value(true))
+         .andExpect(jsonPath("$.automaticSummaryAvailable").value(true))
+         .andExpect(jsonPath("$.inFlightExecutions").doesNotExist());
+      verify(service, times(1)).generationState();
+   }
    @Test void disabledExposesStatusButRejectsFoundationWrites() throws Exception {
       when(stores.getIfAvailable()).thenReturn(null);
       mvc.perform(get("/api/v1/assistant/status")).andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.executionAvailable").value(false));

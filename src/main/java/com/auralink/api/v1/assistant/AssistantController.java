@@ -33,8 +33,16 @@ public class AssistantController {
       this.users=users; this.stores=stores; this.attachments=attachments; this.json=json;
    }
    @GetMapping("/status") public ResponseEntity<AssistantDtos.Status> status() {
-      owner();boolean available=execution!=null&&execution.available();var config=available?execution.require().properties():null;
-      return ok(new AssistantDtos.Status(stores.getIfAvailable()!=null,available?"execution":"foundation",available,available&&execution.require().generationAvailable(),available?execution.require().generationState():"ASSISTANT_EXECUTION_DISABLED",available&&execution.require().generationAvailable()&&config.isAutomaticSummaries(),available?config.getSummaryTurnThreshold():null,available?config.getSummaryIdle().toSeconds():null,available?config.getMaxSummaryPerHour():null));
+      owner();
+      boolean available = execution != null && execution.available();
+      var service = available ? execution.require() : null;
+      var config = available ? service.properties() : null;
+      String generationState = available ? service.generationState() : "ASSISTANT_EXECUTION_DISABLED";
+      boolean generationAvailable = "AVAILABLE".equals(generationState);
+      return ok(new AssistantDtos.Status(stores.getIfAvailable() != null, available ? "execution" : "foundation",
+         available, generationAvailable, generationState, generationAvailable && config.isAutomaticSummaries(),
+         available ? config.getSummaryTurnThreshold() : null, available ? config.getSummaryIdle().toSeconds() : null,
+         available ? config.getMaxSummaryPerHour() : null));
    }
    @GetMapping("/storage") public ResponseEntity<?> storageUsage(){long owner=owner();return ok(attachmentService().usage(owner));}
    @PostMapping("/requests/resolve") public ResponseEntity<?> resolve(@Valid @RequestBody AssistantDtos.ResolveRequest body){
