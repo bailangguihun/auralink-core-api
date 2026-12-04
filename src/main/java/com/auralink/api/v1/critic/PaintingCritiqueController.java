@@ -2,9 +2,11 @@ package com.auralink.api.v1.critic;
 
 import com.auralink.catalogcritic.PostgresPaintingCritiqueService;
 import com.auralink.critic.service.PaintingCritiqueService;
+import com.auralink.critic.service.PaintingCritiqueAdmission;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,15 +21,30 @@ public class PaintingCritiqueController {
    private final PaintingCritiqueService service;
    private final ObjectMapper mapper;
    private final ObjectProvider<PostgresPaintingCritiqueService> postgresService;
+   private final PaintingCritiqueAdmission admissionControl;
 
-   public PaintingCritiqueController(PaintingCritiqueService service, ObjectMapper mapper, ObjectProvider<PostgresPaintingCritiqueService> postgresService) {
+   public PaintingCritiqueController(
+      PaintingCritiqueService service, ObjectMapper mapper, ObjectProvider<PostgresPaintingCritiqueService> postgresService,
+      PaintingCritiqueAdmission admissionControl
+   ) {
       this.service = service;
       this.mapper = mapper;
       this.postgresService = postgresService;
+      this.admissionControl = admissionControl;
    }
 
    @GetMapping("/critic/capability")
-   public PaintingCritiqueCapabilityResponse capability() {
+   public ResponseEntity<PaintingCritiqueCapabilityResponse> capability() {
+      PaintingCritiqueCapabilityResponse capability = switch (this.admissionControl.status()) {
+         case OPEN -> this.configuredCapability();
+         case PAUSED_DRAINING -> new PaintingCritiqueCapabilityResponse(false, "CRITIC_PAUSED_DRAINING");
+         case PAUSED_DRAINED -> new PaintingCritiqueCapabilityResponse(false, "CRITIC_PAUSED_DRAINED");
+         case CONTROL_UNAVAILABLE -> new PaintingCritiqueCapabilityResponse(false, "CRITIC_PAUSE_CONTROL_UNAVAILABLE");
+      };
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(capability);
+   }
+
+   private PaintingCritiqueCapabilityResponse configuredCapability() {
       PostgresPaintingCritiqueService postgres = (PostgresPaintingCritiqueService)this.postgresService.getIfAvailable();
       return PaintingCritiqueCapabilityResponse.from(postgres == null ? this.service.submissionAvailable() : postgres.submissionAvailable());
    }

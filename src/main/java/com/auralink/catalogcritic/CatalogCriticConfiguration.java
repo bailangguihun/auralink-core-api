@@ -6,6 +6,7 @@ import com.auralink.config.properties.CriticProperties;
 import com.auralink.config.properties.MediaAssetProperties;
 import com.auralink.critic.provider.CriticEvaluationProvider;
 import com.auralink.critic.service.CriticResponseValidator;
+import com.auralink.critic.service.PaintingCritiqueAdmission;
 import com.auralink.service.CurrentUserService;
 import com.auralink.service.media.ImageContentValidator;
 import com.auralink.service.media.MediaAssetStorageService;
@@ -98,10 +99,11 @@ public class CatalogCriticConfiguration {
       CriticEvaluationProvider provider,
       CriticResponseValidator validator,
       @Qualifier("criticTaskExecutor") ThreadPoolTaskExecutor executor,
-      ObjectMapper mapper
+      ObjectMapper mapper,
+      PaintingCritiqueAdmission admissionControl
    ) {
       return new PostgresPaintingCritiqueService(
-         users, catalogReadStore, catalogMediaService, criticProperties, catalogCriticProperties, store, provider, validator, executor, mapper
+         users, catalogReadStore, catalogMediaService, criticProperties, catalogCriticProperties, store, provider, validator, executor, mapper, admissionControl
       );
    }
 }
