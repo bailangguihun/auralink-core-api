@@ -11,6 +11,8 @@ jobs:
     name: Validate community foundation
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      COMMUNITY_DEPLOY_COMMIT: e8d73e312c1aed9f9424a7f76f9610b3fab0764f
     services:
       postgres:
         image: postgres:16
@@ -41,6 +43,23 @@ jobs:
         env:
           COMMUNITY_TEST_DATABASE_URL: postgres://community_fixture:disposable_fixture_only@127.0.0.1:5432/community_fixture
         run: npm run test:postgres
+
+      - name: Check out the pinned independent Community receiver
+        uses: actions/checkout@v4
+        with:
+          repository: bailangguihun/auralink-deploy
+          ref: ${{ env.COMMUNITY_DEPLOY_COMMIT }}
+          path: .community-receiver
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            r25/community_bundle.py
+            r25/r25_storage.py
+      - name: Rehearse Community packaging against Deploy offline
+        run: |
+          python3 -B -m unittest discover -s ../tests -p 'test_community_compatibility.py' -v
+          python3 -B ../scripts/check_community_compatibility.py \
+            --deploy ../.community-receiver --deploy-commit "$COMMUNITY_DEPLOY_COMMIT"
 
   community-learning:
     name: Validate community growth on PostgreSQL
