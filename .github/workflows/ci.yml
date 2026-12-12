@@ -43,6 +43,9 @@ jobs:
           python -m py_compile tools/catalog_batch/validate.py tools/catalog_batch/rollback.py
           python -m unittest discover -s tools/catalog_batch/tests -p 'test_*.py'
 
+      - name: Check Critic v1 sample identity
+        run: echo '530598c5ece2853fd2d4b9900fef1f3ac0fcce78e23c4bbcf7547ca300bc514c  src/test/resources/critic-report-v1.json' | sha256sum --check --strict
+
       - name: Test and build production artifact
         run: mvn -B -ntp clean package
 
@@ -67,6 +70,22 @@ jobs:
             --pg-bin /usr/lib/postgresql/16/bin \
             --pg-lib /usr/lib/x86_64-linux-gnu \
             --port 55903 --jpa
+
+      - name: Test assistant PostgreSQL report checks
+        run: python3 -B -m unittest discover -s tests -p 'test_assistant_postgres_runner.py' -v
+
+      - name: Verify assistant request resolution and catalog reads with isolated PostgreSQL
+        id: assistant_pg
+        run: python3 -B tests/run_assistant_postgres.py --fixture "$RUNNER_TEMP/assistant-postgres"
+
+      - name: Preserve assistant PostgreSQL execution evidence
+        if: always() && (steps.assistant_pg.outcome == 'success' || steps.assistant_pg.outcome == 'failure')
+        uses: actions/upload-artifact@v4
+        with:
+          name: assistant-postgres-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/assistant-postgres/RESULT.json
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Verify full application startup with isolated native PostgreSQL
         run: |
