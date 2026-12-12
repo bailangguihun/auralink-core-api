@@ -1,9 +1,8 @@
-# Assistant S2：持久执行、私有 AI 与恢复合同
+# 国画助手执行、私有 AI 与恢复协议
 
-本文描述本地未提交的 S2 候选；不是生产启用说明或真实模型能力证明。S1 见
-`assistant-foundation.md`，其既有实现、V014 文件和测试数据库证据保留。S2 仅增加
-`db/postgres/migrations/V015__assistant_execution.sql`；不修改已应用迁移校验和，
-不改变 Flyway/DDL 设置，不在应用启动时迁移。
+断线后先查[请求受理核对](#请求受理核对)，生成不可用时区分[维护排空](#维护排空)与费用暂停。会话、附件与配额见[基础存储](assistant-foundation.md)。S1 至 S4 是功能演进阶段，不能据此认定某个环境已经启用或验收。
+
+[PostgreSQL 迁移](../db/postgres/migrations/)中 V014 定义记录，V015 扩展执行，V016 增加附件存储控制，V018 扩展联网引用。按目标环境迁移记录核对依赖，应用启动不自动执行这些迁移。
 
 ## 权威与兼容
 
@@ -12,12 +11,7 @@ Core 从当前平台认证派生 owner；所有会话、run、图片、引用、
 持久化、请求去重、租约、分支上下文、附件和生命周期由 Core 管理。AI 没有数据库
 或文件历史副本；仅使用经 Core 授权、限量的文字和图片字节。
 
-`auralink.assistant.enabled` 默认 false；`auralink.assistant.execution.enabled`
-默认 false，是第二个显式开关。两个条件同时为 true 才尝试建立执行层。全部关闭时
-不依赖 V014/V015、附件目录、AI 配置或内部令牌；保留旧 V001–V013 行为。仅关闭执行
-保留已启用 S1 的历史/附件等基础接口，不发送新模型请求。执行配置无效、V015 缺失
-或依赖不满足时执行接口 503，既有 Core 其他模块继续运行。S1 基础配置自身依赖
-仍遵循 S1 的显式启用合同；不能用“执行关闭”掩盖基础配置错误。
+基础开关 `auralink.assistant.enabled` 和执行开关 `auralink.assistant.execution.enabled` 均默认关闭。[基础存储](../src/main/java/com/auralink/assistant/AssistantConfiguration.java)启用时需要目录认证数据源、含 V016 草稿字段的表结构和独立附件根。两个开关均开启且 `auralink.assistant.history-only=false`（默认）时，[执行配置](../src/main/java/com/auralink/assistant/AssistantExecutionConfiguration.java)才尝试初始化模型执行层。历史模式禁止新生成和新上传，基础接口仍可核对旧请求。执行配置无效或缺少 V015 等执行依赖时，执行接口返回 503。基础存储自身的启用条件仍需满足。
 
 AI 的 `AURALINK_ASSISTANT_CONFIG_FILE`、
 `AURALINK_ASSISTANT_INTERNAL_TOKEN_FILE` 独立于 Critic。不存在、畸形、密钥文件缺失
@@ -31,10 +25,11 @@ AI 的 `AURALINK_ASSISTANT_CONFIG_FILE`、
 Core 可在内部执行请求中发出 `X-Assistant-Illustration-Budget-Ms`。支持该预算的 AI 可在原有终态帧里返回补完后的 `illustratedAnswer`，受 Core 现有正文上限约束，并与终态一起保存。公有 SSE 事件和查询接口沿用既有结构，客户端通过已保存运行读取最终正文。额外视觉调用单独记在运行用量的 `illustration` 字段。
 
 所有地址位于 `/api/v1/assistant`，要求平台 Bearer 会话，私有响应 `Cache-Control:
-no-store`。基础会话/图片/导出接口沿用 S1。本轮新增：
+no-store`。基础会话、图片和导出沿用 S1。主要执行接口如下。
 
 | 方法/路径 | 请求/行为 |
 |---|---|
+| POST `/requests/resolve` | [核对受理结果](#请求受理核对)。仅主动关闭缺失聊天请求时可能写入记录 |
 | GET `/models` | 脱敏配置模型、声明能力、configSha256；不调用模型，不将配置标签当实测能力 |
 | GET `/artworks?query=` | 有界公开作品检索，返回 UUID、当前批次/修订、公开字段及不确定性 |
 | POST `/sessions/{id}/runs` | 接受 chat，返回 `{run,replay}`；不是在浏览器连接中执行 |
@@ -179,7 +174,7 @@ SUMMARY 默认自动关闭；同时需要全局自动开关和会话 opt-in。�
 保留分支。CSV 对公式起始字符转义；无准确计费资料时 usage.available=false/null，
 不把估算写成账单。新数据保持 S1 的私有生命周期与删除/备份边界。
 
-## 配置与后续工作
+## 执行配置与验收范围
 
 Core 专用配置前缀 `auralink.assistant.execution`：enabled、ai-base-url（固定内部
 listener）、internal-token-file（0600 的独立令牌文件）、expected-config-sha256
@@ -188,16 +183,7 @@ owner-concurrency、global-pending/owner-pending、lease、poll-interval、total
 subscription 上限、retrieval-timeout、automatic-summaries、summary-turn-threshold/summary-idle/
 max-summary-per-hour。不使用现有 Critic token/JWT 来替代内部授权。
 
-AI wire 与模型/RAG 的精确配置见兄弟 AI 候选 `docs/assistant-runtime.md`。Core 和 AI
-都只做一次显式请求；AI 内存 attempt guard 是补充，进程重启后的持久防重属于 Core。
-真实模型/RAG 能力、生产适配和发布均未验证/未执行；本轮只允许 PG + 本地 mock
-完整链路。具体执行的测试和收到的请求计数以 S2 阶段证据索引为准，文档本身不是
-通过证据。
-
-仍未完成：Web UI/跨设备交互验收、真实 provider/RAG 小预算验收、生产发布合同、
-总存储配额、批准的留存/清理策略、WebP。现有清理仅明确隔离/运维
-primitive，不新增生产定时删除或备份恢复。Assistant 配置切换/扩展 schema 的未来
-发布必须走原 R25/c5ea；本轮不改控制器、不添 supervisor、不改变现有预览。
+模型与检索配置以 [AI 运行协议](https://github.com/bailangguihun/auralink-ai-service/blob/main/docs/assistant-runtime.md)为准。Core 负责持久防重，AI 内存中的尝试记录只作补充。附件配额与清理分别按[存储策略](assistant-foundation.md)核对。隔离测试、真实模型或 RAG 调用、浏览器验收和生产发布应分别记录版本及结果。
 
 补充：公开作品 sourceRecordId 为 batch/revision/annotation-file 逻辑标识/recordNumber 的 SHA-256；annotationFileId 只在内部使用，不向浏览器或模型暴露来源文件名/路径。当前分支 JSON/CSV 导出排除已被 retry 分支取代的失败 attempt，includeHistory=true 才包含历史。
 
@@ -236,20 +222,44 @@ S3 未改 V014/V015。保留旧数组/History 接口，Web 使用新增有界分
 `summaryTurnThreshold`、`summaryIdleSeconds`、`maxSummaryPerHour`；执行关闭时
 后三项为 null、automaticSummaryAvailable=false。这是候选运行配置，不是生产预算批准。
 
-`POST /requests/resolve` 是**只读受理结果查找**，不是重试/聊天接口。输入
-`{operation,requestKey,sessionId?}`；operation 只接受 CREATE_SESSION、CHAT_EXECUTION、
-EDITED_EXECUTION、RETRY_EXECUTION、RETRIEVAL_EXECUTION、SUMMARY_EXECUTION、
-REVISE_MESSAGE、UPLOAD_ATTACHMENT、CLASSIFY_MESSAGE。选择卡使用 CHAT_EXECUTION。
-返回 `{operation,status:"FOUND"|"NOT_FOUND",sessionId,resultType,resultId}`，
-resultType 为 SESSION/RUN/BRANCH/ATTACHMENT/MESSAGE。无需在浏览器持久化正文或图片
-来找回丢失的响应。owner 从平台认证取得；提供 sessionId 时必须与所有的请求匹配。
-查找序列化于同账户的受理锁；不写请求、不释放键、不返回 payload/body/hash。
-已过期或删除的已知请求仍为 410 ASSISTANT_REQUEST_GONE；不同载荷重放仍按原接口
-409。NOT_FOUND 只描述查找时的事实，不授权自动创建新的收费任务或换键绕过冲突。
+### 请求受理核对
+
+`POST /api/v1/assistant/requests/resolve` 使用原 `operation` 和 `requestKey`，可带 `sessionId` 和 `closeIfMissing`。请求键匹配 `[A-Za-z0-9_.:-]{8,128}`。Core 按认证账户、操作类型和键哈希查询，提供会话时还须匹配归属和记录。查找、关闭和受理共用账户锁。两种核对都不会派发模型或取消已受理的任务。
+
+| 触发 | 结果 | 对请求记录的影响 |
+| --- | --- | --- |
+| 刷新、重连或普通查找，省略 `closeIfMissing` 或传 `false` | 有效记录返回 `FOUND`，无记录返回 `NOT_FOUND` | 只读。未找到仅说明核对当时尚无记录，保留原键 |
+| 用户主动核对，传 `closeIfMissing: true` | 有效记录仍返回 `FOUND` | 仅支持 `CHAT_EXECUTION`，必须提供 `sessionId`。已受理请求保持原结果 |
+| 主动核对且当前会话有效，原键未受理 | `CLOSED` | **写入**一条状态为 `EXPIRED` 的 `assistant_requests` 记录，阻止原请求迟到后获准执行。重复关闭该键仍返回 `CLOSED` |
+| 主动核对已有过期记录，当前会话有效 | `CLOSED` | 不创建新任务，不释放旧键 |
+
+响应字段为 `operation`、`status`、`sessionId`、`resultType`、`resultId`、`resultStatus`、`expiresAt`、`attachmentLinked`。结果类型对应关系如下。
+
+- `CHAT_EXECUTION`（含选择卡）、`EDITED_EXECUTION`、`RETRY_EXECUTION`、`RETRIEVAL_EXECUTION`、`SUMMARY_EXECUTION` 返回类型 `RUN`。
+- `CREATE_SESSION`、`REVISE_MESSAGE`、`UPLOAD_ATTACHMENT`、`CLASSIFY_MESSAGE` 分别对应 `SESSION`、`BRANCH`、`ATTACHMENT`、`MESSAGE`。
+
+不支持的操作或非法关闭参数返回 400。指定会话不存在、无权访问或与请求不符时返回 404。普通核对已过期或已删除的已知请求返回 410 `ASSISTANT_REQUEST_GONE`，主动核对也不能恢复已删除的记录。原提交接口对同键不同载荷仍返回 409。
+
+**客户端验收要求**　聊天查到 `FOUND` 只表示已受理。核实 `RUN` 和有效的 `resultId`，按该编号读取对应执行记录后再确认恢复。返回不完整、类型不符或读取失败时应保留待确认记录，不提示成功，不自动重发。收到 `CLOSED` 后，用户可核对历史、另行决定是否发起新请求。这些要求需要独立验证 Web 行为。
+
+**核验入口**　[控制器分流](../src/main/java/com/auralink/api/v1/assistant/AssistantController.java) → [存储事务](../src/main/java/com/auralink/assistant/PostgresAssistantStore.java)。[普通核对测试](../src/test/java/com/auralink/assistant/AssistantPaginationPostgresTest.java)覆盖归属、未找到和过期。[关闭测试](../src/test/java/com/auralink/assistant/AssistantExecutionStorePostgresTest.java)的 `closingMissingChatPreventsLateAdmissionAndPreservesAcceptedResult` 验证迟到提交被拒、已受理结果保留。
+
+优先按[助手与目录 PostgreSQL 专项](../CONTRIBUTING.md#助手与目录-postgresql-专项)运行。它为每次测试新建独立实例并核对这两个方法的实际执行结果。普通 Maven 构建在缺少专用数据库时会跳过这些用例。不要把开发或生产库的连接参数提供给测试。浏览器的断线与重发行为另见 [Web 场景](https://github.com/bailangguihun/auralink-web/blob/main/tests/assistant-ui.browser.mjs) 中的 `uncertain-submit-resolves-without-replay` 和 `unconfirmed-chat-can-be-closed-after-refresh`。
 
 ### S3 附件恢复补充（2026-10-14）
 
-附件在待发送阶段通过会话级 `/attachments/draft` 分页恢复，仅在原上传请求期限内、READY且未被任何消息引用时有效。请求状态查询提供 `resultStatus/attachmentLinked/expiresAt`，客户端不得把上传尚未完成的404当作空历史或无限重放同键。发送后仍由消息 attachmentIds 和认证内容接口恢复；完整定义见 `assistant-foundation.md` 的“S3 附件刷新修复”。这些读取不分派模型。
+附件在待发送阶段通过会话级 `/attachments/draft` 分页恢复，仅在原上传请求和草稿均未过期、READY 且未被任何消息引用时有效。请求状态查询提供 `resultStatus/attachmentLinked/expiresAt`，客户端不得把上传尚未完成的404当作空历史或无限重放同键。发送后仍由消息 attachmentIds 和认证内容接口恢复；完整定义见 `assistant-foundation.md` 的“S3 附件刷新修复”。这些读取不分派模型。
+
+## 维护排空
+
+启用管理员模块后，管理员可通过只读的 [`GET /api/v1/admin/assistant/maintenance-drain`](../src/main/java/com/auralink/catalogadmin/AssistantMaintenanceController.java) 查看当前 Core 实例的受理、执行和取消计数。
+
+- `OPEN` 表示维护控制放行，仍需单独核对执行和费用开关。
+- `DRAINING` 停止新受理和新领取，已有许可的工作可继续，原请求可精确重放。已有排队记录不会因此被清空。
+- `DRAINED` 表示本实例的三类计数均为零，不能推断数据库无排队记录或外部费用已停止。
+- `CONTROL_UNAVAILABLE` 表示控制状态无法可靠读取或执行层不可用。即使计数全为零也不能判定排空成功。
+
+[执行服务](../src/main/java/com/auralink/assistant/AssistantExecutionService.java)先读取费用控制状态。费用控制放行后，维护排空中或已排空会在助手 `GET /status` 中表现为 `ASSISTANT_GENERATION_SUSPENDED`。维护控制不可用则为 `ASSISTANT_GENERATION_CONTROL_UNAVAILABLE`。仅凭客户端状态不能区分维护和费用暂停。维护期间仍可持久取消，向上游发送取消还受本实例是否持有任务的限制。见[排空状态测试](../src/test/java/com/auralink/assistant/AssistantMaintenanceDrainTest.java)和[在途工作测试](../src/test/java/com/auralink/assistant/AssistantMaintenanceExecutionTest.java)。
 
 ## 人工费用监控的生成暂停（2026-10-14 来源闭合）
 
@@ -265,7 +275,7 @@ owner 与 0700 专用根一致。控制器写前核对 namespace、身份、事�
 备份包含此状态；恢复不能悄悄删除暂停标志。不要用浏览器接口或随意改配置替代它。
 
 Core 每次新生成准入、领取 QUEUED 工作和潜在付费发送前检查标志及根/file身份。
-缺文件表示 AVAILABLE；合法文件表示 ASSISTANT_GENERATION_SUSPENDED；
+仅在费用控制层，缺文件表示 AVAILABLE，合法文件表示 ASSISTANT_GENERATION_SUSPENDED。
 不可读、内容/权限/owner/链接或根身份不符表示 ASSISTANT_GENERATION_CONTROL_UNAVAILABLE，
 只对生成 fail closed。没有配置新路径、短 TTL、后台删除或新迁移；Assistant 完全关闭时
 不会读取这个标志，不影响旧 V001–V013 启动兼容。

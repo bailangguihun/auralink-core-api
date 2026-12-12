@@ -1,8 +1,8 @@
-# Assistant Core 基础阶段合同（本地候选）
+# 国画助手基础存储与附件
 
-本轮只提供账户所有的会话、历史结构、执行状态持久化原语和私有图片附件。没有聊天提交 HTTP 接口、模型调用、RAG、生产可选 mock provider、定时清理或新进程管理器。已有 Knowledge、Gallery、Critic、认证、媒体规则及 R25/c5ea 不变。数据库和图片仍由 Core 管理；后续 AI 只执行任务，不能成为第二个会话数据库。
+**阅读范围**　本文保留 S1 基础阶段及后续存储扩展的记录。S1 中“尚无聊天提交、SSE 或模型调用”等描述只适用于当时的基础层。当前执行接口、[请求受理核对](assistant-execution.md#请求受理核对)和维护排空见[执行协议](assistant-execution.md)。附件有效期、配额和清理以文末 S4 为准。当前 [PostgreSQL 存储实现](../src/main/java/com/auralink/assistant/PostgresAssistantStore.java)启动会校验 V016 引入的 `draft_expires_at` 字段，仅应用 V014 不足以启用当前基础存储。
 
-## 关闭兼容和配置
+## S1 关闭兼容和配置（历史）
 
 `auralink.assistant.enabled` 只有显式 `true` 才创建 Assistant 配置、存储和附件 bean。缺省或 `false` 均关闭；关闭时不读取 Assistant 表、不创建附件目录、不要求内部令牌或提供商配置。未使用的 Assistant 附件/限额配置也不绑定。现有 PostgreSQL V001–V013 可以启动新 Core。现有认证仍适用于所有 `/api/v1/assistant/**` 路由：未登录拒绝；登录后 `/status` 返回 `enabled:false`，其余已实现接口返回 503 `ASSISTANT_DISABLED`。既有健康语义不受影响。
 
@@ -19,7 +19,7 @@
 
 这些限额/清理时间是隔离候选默认方案，没有激活生产保留策略。使用既有 `catalogAuthDataSource`，不新增数据库口令变量，不复用 `PORT`、`QWEN_MODEL` 或 demo `.env`。Spring 正常属性优先级适用，未增加隐藏 fallback。无 AI 内部令牌或 provider 设置。后续 AI 必须把 Assistant 配置局部隔离：缺失/格式错误只能使 Assistant 不可用，不能阻止既有 Critic 启动或改变其健康判断。
 
-## 公共 API 和 DTO
+## S1 公共 API 和 DTO（历史）
 
 所有 owner 来自 `CurrentUserService.requireCurrentUser().getId()`，不读取客户端 `userId`、`ownerId` 或 `clientId` 作为授权。对象 ID 是 UUID。另一账户、不存在和已删除对象统一 404。响应使用 `Cache-Control: no-store`；附件失败即使请求 `Accept:image/*` 也返回既有 JSON 错误结构。`storage_key`、磁盘路径、执行 fence、checkpoint 和数据库凭据不在公共 DTO。
 
@@ -43,7 +43,7 @@
 
 JSON 导出不嵌入图片原文，包含受控附件 ID、哈希、元数据及读取地址；CSV 是消息内容导出，不宣称包含所有关联对象。CSV 对引号/换行做转义，对 `= + - @`（包括前置空白）、首位制表/回车/换行做公式防护。显示标签和原始文本不修改。后来 Web 仍需安全文本渲染。
 
-## 持久化和四项修正
+## S1 持久化和四项修正（历史）
 
 新增表为 `assistant_sessions/branches/messages/requests/runs/attachments/message_attachments/run_events/citations/interaction_selections/summaries/stage_classifications`。后五类是后续执行/交互所需的有界持久结构，本轮不伪造业务写入。所有 session/branch/message/run/attachment 关联使用同会话复合 FK；request owner/session 和 message version group 也有复合完整性约束。没有改 catalog 数据或引入 SQLite/MySQL。
 
@@ -54,7 +54,7 @@ JSON 导出不嵌入图片原文，包含受控附件 ID、哈希、元数据及
 
 accepted user message、附件关联、QUEUED CHAT 和幂等记录同一事务提交后才允许未来执行。checkpoint 带 fence 和 expected sequence；不匹配拒绝。COMPLETED/FAILED/CANCELLED/INTERRUPTED 均显式保存，重启不能把不确定执行变回 QUEUED。显式 `interruptExecuting` 封锁旧 worker；不静默重发已可能付费请求。编辑创建新 branch/message version，保留旧分支，当前上下文沿 parent chain，只含选中分支；不能静默覆盖原文。
 
-## 附件写入、恢复和隔离清理
+## S1 附件写入、恢复和隔离清理（历史）
 
 仅复用 `ImageContentValidator`，用独立限额实例；不调用 Critic 上传 store、不写 `catalog_private_media_assets`，也不触碰既有 media root/ACL。JPEG/PNG 做签名、结尾、解码、像素上限、MIME/扩展名校验；WebP 不在本轮支持范围。文件名仅元数据，真实文件名使用服务生成 UUID。
 
@@ -64,7 +64,7 @@ accepted user message、附件关联、QUEUED CHAT 和幂等记录同一事务�
 
 记录/附件配额及未引用 READY 附件到期策略仍为下一轮产品/运营政策；本轮仅显式删除与失败上传恢复，未开启生产回收。既有备份可能仍含被删除内容，其受控访问和保留边界必须在生产启用前确认。不承诺零数据丢失或准确计费。
 
-## 验证和后续范围
+## S1 验证和后续范围（历史）
 
 本分支测试使用真实隔离 PostgreSQL 16、两个合成账户、非空既有 catalog/user/task fixture、单独 0700 附件命名空间，使用正常 `/api/auth/login`，无生产连接或提供商调用。具体命令、制品哈希、通过/跳过数量及重启证据见本轮 stage handoff，不把有条件跳过的历史 PG 测试记作通过。
 
@@ -72,9 +72,9 @@ accepted user message、附件关联、QUEUED CHAT 和幂等记录同一事务�
 
 ## S3 附件刷新修复（2026-10-14）
 
-- `GET /api/v1/assistant/sessions/{id}/attachments/draft?limit=50&cursor=...`：沿用 `items/nextCursor/hasMore`，limit 1–100。仅返回当前账号/活动会话内 `READY`、没有任何保留消息引用、且关联原 `UPLOAD_ATTACHMENT` 请求仍为 `ACTIVE`、未过期的附件。每项增加 `draftExpiresAt`（原请求的 expires_at）。不会把无有效请求的孤儿记录、失败/上传中、已移除/删除、已发送图片批量重新放回输入框。
-- 草稿属于会话，而不是某个猜测的分支。原上传合同没有 branchId；刷新/选择分支只恢复会话草稿，不自动生成或改变历史。当前请求重放窗口（缺省7天）也是未发送附件可恢复窗口；过期不自动删除文件，已发送图片继续经持久消息引用读取，不受草稿窗口影响。没有迁移或新清理任务。
-- `POST /requests/resolve` 的附件结果增加 `resultStatus`（UPLOADING/READY/FAILED 等实际状态）、`attachmentLinked`、`expiresAt`。这是读取原请求的状态，不重启写入或创建请求。未知键为 NOT_FOUND；已删除/过期仍410，同键不同payload仍409。他人/删除会话404。非附件操作新状态字段为null。
+- `GET /api/v1/assistant/sessions/{id}/attachments/draft?limit=50&cursor=...`：沿用 `items/nextCursor/hasMore`，limit 1–100。仅返回当前账号/活动会话内 `READY`、没有任何保留消息引用、且关联原 `UPLOAD_ATTACHMENT` 请求仍为 `ACTIVE`、未过期的附件。当前每项的 `draftExpiresAt` 来自附件的 `draft_expires_at`，草稿本身也须未过期。不会把无有效请求的孤儿记录、失败/上传中、已移除/删除、已发送图片批量重新放回输入框。
+- 草稿属于会话，而不是某个猜测的分支。原上传合同没有 branchId；刷新/选择分支只恢复会话草稿，不自动生成或改变历史。当前草稿恢复期限取请求重放窗口（缺省 7 天）和 S4 草稿时限中的较短值；过期不自动删除文件，已发送图片继续经持久消息引用读取，不受草稿窗口影响。
+- `POST /requests/resolve` 的附件结果增加 `resultStatus`（UPLOADING/READY/FAILED 等实际状态）、`attachmentLinked`、`expiresAt`。这是读取原请求的状态，不重启写入或创建请求。未知键为 NOT_FOUND；已删除/过期仍410，同键不同payload仍409。他人/删除会话404。非附件操作不返回附件状态或关联标记，核对成功时也有请求到期时间。
 - 浏览器丢失响应应先查原请求；UPLOADING 只能等待/查询或明确移除，不自动换键。FAILED/已移除/过期可结束旧操作，用户明确重新选择时建立新的上传意图；同键不能重启。READY+linked从历史恢复，不再作为待发送草稿。撤销浏览器object URL、页面卸载/刷新不能发DELETE。
 - 本次添加只读恢复接口，不放宽内容权限、路径/哈希检查或删除tombstone。失败的历史上传/文件保留供检查；没有对已有记录运行自动修复或清理。
 

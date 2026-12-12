@@ -80,6 +80,10 @@ class CreationCatalogInputPostgresTest {
       jdbc = new JdbcTemplate(new DriverManagerDataSource(url + "?currentSchema=" + schema, user, password));
       jdbc.execute("CREATE TABLE catalog_media_assets(public_id uuid PRIMARY KEY, source_batch_id uuid, "
          + "source_revision int, relative_path text, storage_uri text, content_sha256 text, media_status text)");
+      // findMedia also checks the publication of admin catalog assets. These fixtures use a batch root.
+      jdbc.execute("CREATE TABLE catalog_batch_current_revisions(batch_id uuid, revision int)");
+      jdbc.execute("CREATE TABLE catalog_paintings(current_batch_id uuid, current_revision int, "
+         + "image_asset_id uuid, catalog_status text, image_display_status text)");
       catalog = new PostgresCatalogReadStore(new NamedParameterJdbcTemplate(jdbc));
       legacyRoot = Files.createDirectories(temporary.resolve("legacy"));
       managedRoot = Files.createDirectories(temporary.resolve("managed"));

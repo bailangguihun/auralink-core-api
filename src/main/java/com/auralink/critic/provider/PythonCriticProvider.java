@@ -3,6 +3,7 @@ package com.auralink.critic.provider;
 import com.auralink.config.properties.CriticProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -55,6 +56,11 @@ public class PythonCriticProvider implements CriticEvaluationProvider {
          } catch (ResourceAccessException exception) {
             throw new CriticProviderException(CriticProviderException.Failure.TIMEOUT, "Critic service timed out or could not be reached", exception);
          } catch (RestClientResponseException exception) {
+            var headers = exception.getResponseHeaders();
+            if (exception.getStatusCode().value() == 502 && headers != null
+               && List.of("INVALID_RESPONSE").equals(headers.get("X-Auralink-Critic-Error"))) {
+               throw new CriticProviderException(CriticProviderException.Failure.INVALID_RESPONSE, "Critic rejected an invalid report", exception);
+            }
             throw new CriticProviderException(CriticProviderException.Failure.UNAVAILABLE, "Critic service rejected the internal request", exception);
          } catch (IllegalArgumentException exception) {
             throw new CriticProviderException(CriticProviderException.Failure.INVALID_RESPONSE, "Critic service URL is invalid", exception);

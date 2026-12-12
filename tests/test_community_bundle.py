@@ -33,6 +33,61 @@ class CommunityBundleTest(unittest.TestCase):
         self.assertEqual(z.namelist(),[p['path'] for p in manifest['files']])
         (self.root/'src/main.mjs').write_text('changed'); self.assertNotEqual(self.build(),(a,m))
 
+    def test_unlisted_transitive_import_fails_even_when_present_in_checkout(self):
+        for name in bundle.REFERENCE_FILES:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('fixture')
+        (self.root/'src/main.mjs').write_text("import './v2/gateway.mjs'")
+        (self.root/'src/v2/gateway.mjs').write_text("export * from './rooms.mjs'")
+        (self.root/'src/v2/rooms.mjs').write_text("import /* split out */ './rtc.mjs'")
+        (self.root/'src/v2/rtc.mjs').write_text("export const rtc = true")
+        with self.assertRaisesRegex(ValueError, 'src/v2/rooms.mjs.*src/v2/rtc.mjs'):
+            self.build()
+
+    def test_graph_uses_only_reachable_archive_modules_without_executing_them(self):
+        (self.root/'src/main.mjs').write_text("""
+            import './server.mjs';
+            import 'node:crypto';
+            import 'fixture';
+            // import './missing.mjs';
+            const message = "export {x} from './missing.mjs'";
+            throw Error('do not start the service');
+        """)
+        (self.root/'src/server.mjs').write_text("export * from './store.mjs'")
+        (self.root/'src/store.mjs').write_text("import './main.mjs'")
+        (self.root/'src/errors.mjs').write_text("import './unreachable.mjs'")
+        raw, _ = self.build()
+        (self.root/'src/main.mjs').unlink()
+        self.assertEqual(bundle.verify_module_graph(raw),
+                         ['src/main.mjs', 'src/server.mjs', 'src/store.mjs'])
+
+    def test_relative_import_and_reexport_cannot_escape_source_tree(self):
+        for target in ('../outside.mjs', '../../src/store.mjs', './%2e%2e/outside.mjs',
+                       './\t../\t../src/server.mjs', 'file:///tmp/other.mjs', '/src/store.mjs'):
+            with self.subTest(target=target):
+                (self.root/'src/main.mjs').write_text(f"export * from '{target}'")
+                with self.assertRaisesRegex(ValueError, 'src/main.mjs'):
+                    self.build()
+
+    def test_module_urls_keep_directory_suffix_and_ignore_query_and_fragment(self):
+        for request in ('./server.mjs/.', './server.mjs/%2e', './server.mjs/no/..'):
+            with self.subTest(request=request):
+                (self.root/'src/main.mjs').write_text(f"import '{request}'")
+                with self.assertRaisesRegex(ValueError, 'src/main.mjs'):
+                    self.build()
+        (self.root/'src/main.mjs').write_text("""
+            import './server.mjs#version:2';
+            import './server.mjs?q=https://example.invalid/';
+        """)
+        raw, _ = self.build()
+        self.assertEqual(bundle.verify_module_graph(raw), ['src/main.mjs', 'src/server.mjs'])
+
+    def test_syntax_errors_are_not_treated_as_empty_dependencies(self):
+        (self.root/'src/main.mjs').write_text("import {")
+        with self.assertRaisesRegex(ValueError, 'src/main.mjs'):
+            self.build()
+
     def test_unexpected_dependency_and_symlink_rejected(self):
         other=self.root/'node_modules/dev-only';other.mkdir();(other/'package.json').write_text('{}')
         with self.assertRaisesRegex(ValueError,'unexpected/dev'): self.build()

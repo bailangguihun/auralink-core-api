@@ -29,7 +29,7 @@ Core 新增认证接口 `GET /api/user/community-identity`，返回平台 ID、�
 
 [003_reference_community.sql](../db/003_reference_community.sql) 是继 001/002 之后的显式迁移，运行进程不执行 DDL。`CommunityStore.ready()` 接受 `[1]`、`[1,2]`、`[1,2,3]`；只有 schema 3 加上私有媒体目录才创建新 gateway。健康合同仍为 `{status:"UP",contractVersion:1}`，旧 API 继续存在。
 
-本轮最终 003 SHA-256 为 `f6dc7b8b7abfcb872f38fd396abb860e4c6e90c9e44e761dee190baa92b88c54`，与 Deploy `REFERENCE_SHA` 一致。`reference_schema_sql` 只渲染固定迁移及权限/回执 SQL，不连接生产数据库；当前仍没有绑定已安装生产链的 schema 3 有限迁移执行器。
+本轮最终 003 SHA-256 为 `f6dc7b8b7abfcb872f38fd396abb860e4c6e90c9e44e761dee190baa92b88c54`，与 Deploy `REFERENCE_SHA` 一致。`reference_schema_sql` 只渲染固定迁移及权限/回执 SQL，不连接生产数据库；具体执行边界见 [Deploy 的 schema 3 发布说明](https://github.com/bailangguihun/auralink-deploy/blob/main/docs/community-reference-v2-publication.md)。实际安装及迁移状态须核验对应回执。
 
 迁移在同一 `community` schema 内建立 `v2_*` 表，不创建另一套生产数据库。原 UUID 帖子、评论、画廊引用、成长任务、版本、案例及旧操作回执继续保留。原帖子和评论映射到 `legacy_id`；原版界面所需的自增数字 ID 是兼容投影，不替换原 UUID，也不表示导入了原版 SQLite 的历史 ID。
 
@@ -72,7 +72,7 @@ HTTP 验证实际平台身份和来源。媒体会话 cookie 仅包含不透明�
 
 所有普通写命令需要 `x-request-id`，在 `v2_operations` 中记录账号、请求指纹及 `RUNNING/COMMITTED/FAILED`。相同 ID 的已完成非上传命令返回原结果，改 payload 或上传重放被拒绝；客户端结果不确定时只 GET 核对。它与旧 `community.operations` 同时保留，不能混用状态语义或把 `RUNNING/UNKNOWN` 当作未提交。
 
-钱包/任务读取会按原规则懒建钱包和初始墨币；钱包与房间收入读取可能结算已满足条件的门票。这些 GET 不是数据库只读。初始赠币不能付房费；门票为 1～5 枚，七天待结算和退款/专家欠款有原版逻辑。接口夹具覆盖部分规则，不构成现实货币交易或正式运营验收。
+[钱包、流水和任务查询](../src/v2/posts.mjs)（`GET /api/coins/wallet`、`/api/coins/ledger`、`/api/coins/tasks`）可能首次创建钱包并记入初始墨币。钱包和[房间收入查询](../src/v2/rooms.mjs)还可能触发到期门票结算。验证这些 GET 时按可能写库处理。初始赠币不能付房费。门票为 1～5 枚，七天待结算和退款/专家欠款有原版逻辑。接口夹具覆盖部分规则，不构成现实货币交易或正式运营验收。
 
 ## AI 与外部资料
 

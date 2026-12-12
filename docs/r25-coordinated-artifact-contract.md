@@ -1,5 +1,7 @@
 # R25 coordinated backend artifact contract
 
+> Historical baseline. For the release workflow and installation checks, see [Core publication](../CONTRIBUTING.md#当前发布边界). The status recorded here applies to the original baseline only.
+
 This source revision starts from `d17bee0f84ac1af24faa08fe99acca263cdf0b97`
 (the `release` merge of the current `main` source; no source-tree difference).
 It retains the current PostgreSQL runtime dependency, existing API code,

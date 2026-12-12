@@ -24,6 +24,24 @@ def require(value, message):
         raise ValueError(message)
 
 
+def verify_module_graph(raw: bytes) -> list[str]:
+    """Check the packaged static ESM graph, never the surrounding checkout."""
+    modules = {}
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        for entry in archive.infolist():
+            name = entry.filename
+            if name.startswith('src/') and name.endswith('.mjs'):
+                require(name not in modules, 'duplicate source module: ' + name)
+                modules[name] = archive.read(entry).decode('utf-8')
+    checker = Path(__file__).with_name('community-module-graph.mjs')
+    result = subprocess.run(
+        ['node', '--experimental-vm-modules', checker],
+        input=json.dumps(modules), text=True, capture_output=True, timeout=20,
+        env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'LANG': 'C.UTF-8'})
+    require(result.returncode == 0, 'community module graph: ' + result.stderr.strip())
+    return json.loads(result.stdout)
+
+
 def materialize(source, provenance, node_version):
     require(provenance['repository'] == 'bailangguihun/auralink-core-api', 'repository')
     require(provenance['ref'] == 'refs/heads/release', 'release branch required')
@@ -87,6 +105,7 @@ def materialize(source, provenance, node_version):
             z.writestr(info, raw)
             records.append(dict(path=name, bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()))
     raw = archive.getvalue()
+    verify_module_graph(raw)
     manifest = dict(schema='artlive-community-bundle/v1', **provenance,
                     build_node=node_version, runtime_node_min='22.13.0', contract_version=1,
                     database_schema_version=1, learning_schema_version=2,

@@ -6,12 +6,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 @Component
 public class CriticResponseValidator {
    private static final List<String> AUTHORITATIVE = List.of("qiyun_yijing", "bimo_se_cai_zaoxing", "style_tradition_innovation", "composition_space");
    private static final List<String> REQUESTED = List.of("work_quality", "painting_technique", "style", "composition");
+   // Final conclusions follow Python's isspace plus BOM. Keep list entries untouched.
+   private static final Pattern BLANK_CONCLUSION = Pattern.compile("[\\p{IsWhite_Space}\\u001C-\\u001F\\uFEFF]*");
    private final ObjectMapper mapper;
 
    public CriticResponseValidator(ObjectMapper mapper) {
@@ -34,7 +37,8 @@ public class CriticResponseValidator {
       }
 
       dimensions.forEach(node -> {
-         if (!node.path("dimension_id").isTextual() || !node.path("conclusion").isTextual() || node.path("conclusion").asText().isBlank()) {
+         JsonNode conclusion = node.path("conclusion");
+         if (!node.path("dimension_id").isTextual() || !conclusion.isTextual() || BLANK_CONCLUSION.matcher(conclusion.textValue()).matches()) {
             fail();
          }
 
