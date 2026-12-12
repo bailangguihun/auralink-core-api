@@ -1,0 +1,1117 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "authoritative_four__blank-bullets",
+      "profile": "authoritative_four",
+      "scenario": "blank-bullets",
+      "accepted": true,
+      "result": {
+        "meta": {
+          "evaluation_id": "00000000-0000-4000-8000-000000000003",
+          "created_at": "2026-01-01T00:00:00Z",
+          "profile": "authoritative_four",
+          "model": "stub",
+          "rounds": 2,
+          "scoring_used": false,
+          "partial": false
+        },
+        "report": {
+          "work_overview": "本地 stub 仅验证可见图像的报告传输与持久化。",
+          "dimension_assessments": [
+            {
+              "dimension_id": "qiyun_yijing",
+              "dimension_name": "气韵与意境",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "  ",
+                "ok"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "bimo_se_cai_zaoxing",
+              "dimension_name": "笔墨、设色与造型",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "style_tradition_innovation",
+              "dimension_name": "风格、传统与创变",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "composition_space",
+              "dimension_name": "章法与空间经营",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            }
+          ],
+          "consensus": [
+            "本地结果通过既有模式验证"
+          ],
+          "disagreements": [
+            "未发现实质性分歧"
+          ],
+          "holistic_assessment": "本输出用于验证应用生命周期，不代表艺术评价。",
+          "improvement_suggestions": [
+            "真实部署前必须进行真实提供方质量验证"
+          ],
+          "viewing_limitations": [
+            "确定性 stub 不产生模型质量证据"
+          ]
+        },
+        "expert_assessments": [
+          {
+            "dimension_id": "qiyun_yijing",
+            "dimension_name": "气韵与意境",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "bimo_se_cai_zaoxing",
+            "dimension_name": "笔墨、设色与造型",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "style_tradition_innovation",
+            "dimension_name": "风格、传统与创变",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "composition_space",
+            "dimension_name": "章法与空间经营",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "authoritative_four__blank-conclusion",
+      "profile": "authoritative_four",
+      "scenario": "blank-conclusion",
+      "accepted": false,
+      "result": {
+        "meta": {
+          "evaluation_id": "00000000-0000-4000-8000-000000000002",
+          "created_at": "2026-01-01T00:00:00Z",
+          "profile": "authoritative_four",
+          "model": "stub",
+          "rounds": 2,
+          "scoring_used": false,
+          "partial": false
+        },
+        "report": {
+          "work_overview": "本地 stub 仅验证可见图像的报告传输与持久化。",
+          "dimension_assessments": [
+            {
+              "dimension_id": "qiyun_yijing",
+              "dimension_name": "气韵与意境",
+              "conclusion": "   ",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "bimo_se_cai_zaoxing",
+              "dimension_name": "笔墨、设色与造型",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "style_tradition_innovation",
+              "dimension_name": "风格、传统与创变",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "composition_space",
+              "dimension_name": "章法与空间经营",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            }
+          ],
+          "consensus": [
+            "本地结果通过既有模式验证"
+          ],
+          "disagreements": [
+            "未发现实质性分歧"
+          ],
+          "holistic_assessment": "本输出用于验证应用生命周期，不代表艺术评价。",
+          "improvement_suggestions": [
+            "真实部署前必须进行真实提供方质量验证"
+          ],
+          "viewing_limitations": [
+            "确定性 stub 不产生模型质量证据"
+          ]
+        },
+        "expert_assessments": [
+          {
+            "dimension_id": "qiyun_yijing",
+            "dimension_name": "气韵与意境",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "bimo_se_cai_zaoxing",
+            "dimension_name": "笔墨、设色与造型",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "style_tradition_innovation",
+            "dimension_name": "风格、传统与创变",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "composition_space",
+            "dimension_name": "章法与空间经营",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "authoritative_four__normal",
+      "profile": "authoritative_four",
+      "scenario": "normal",
+      "accepted": true,
+      "result": {
+        "meta": {
+          "evaluation_id": "00000000-0000-4000-8000-000000000001",
+          "created_at": "2026-01-01T00:00:00Z",
+          "profile": "authoritative_four",
+          "model": "stub",
+          "rounds": 2,
+          "scoring_used": false,
+          "partial": false
+        },
+        "report": {
+          "work_overview": "本地 stub 仅验证可见图像的报告传输与持久化。",
+          "dimension_assessments": [
+            {
+              "dimension_id": "qiyun_yijing",
+              "dimension_name": "气韵与意境",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "bimo_se_cai_zaoxing",
+              "dimension_name": "笔墨、设色与造型",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "style_tradition_innovation",
+              "dimension_name": "风格、传统与创变",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "composition_space",
+              "dimension_name": "章法与空间经营",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            }
+          ],
+          "consensus": [
+            "本地结果通过既有模式验证"
+          ],
+          "disagreements": [
+            "未发现实质性分歧"
+          ],
+          "holistic_assessment": "本输出用于验证应用生命周期，不代表艺术评价。",
+          "improvement_suggestions": [
+            "真实部署前必须进行真实提供方质量验证"
+          ],
+          "viewing_limitations": [
+            "确定性 stub 不产生模型质量证据"
+          ]
+        },
+        "expert_assessments": [
+          {
+            "dimension_id": "qiyun_yijing",
+            "dimension_name": "气韵与意境",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "bimo_se_cai_zaoxing",
+            "dimension_name": "笔墨、设色与造型",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "style_tradition_innovation",
+            "dimension_name": "风格、传统与创变",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "composition_space",
+            "dimension_name": "章法与空间经营",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "requested_four__blank-bullets",
+      "profile": "requested_four",
+      "scenario": "blank-bullets",
+      "accepted": true,
+      "result": {
+        "meta": {
+          "evaluation_id": "00000000-0000-4000-8000-000000000006",
+          "created_at": "2026-01-01T00:00:00Z",
+          "profile": "requested_four",
+          "model": "stub",
+          "rounds": 2,
+          "scoring_used": false,
+          "partial": false
+        },
+        "report": {
+          "work_overview": "本地 stub 仅验证可见图像的报告传输与持久化。",
+          "dimension_assessments": [
+            {
+              "dimension_id": "work_quality",
+              "dimension_name": "作品质量",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "  ",
+                "ok"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "painting_technique",
+              "dimension_name": "绘画手法",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "style",
+              "dimension_name": "风格",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "composition",
+              "dimension_name": "构图",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            }
+          ],
+          "consensus": [
+            "本地结果通过既有模式验证"
+          ],
+          "disagreements": [
+            "未发现实质性分歧"
+          ],
+          "holistic_assessment": "本输出用于验证应用生命周期，不代表艺术评价。",
+          "improvement_suggestions": [
+            "真实部署前必须进行真实提供方质量验证"
+          ],
+          "viewing_limitations": [
+            "确定性 stub 不产生模型质量证据"
+          ]
+        },
+        "expert_assessments": [
+          {
+            "dimension_id": "work_quality",
+            "dimension_name": "作品质量",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "painting_technique",
+            "dimension_name": "绘画手法",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "style",
+            "dimension_name": "风格",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "composition",
+            "dimension_name": "构图",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "requested_four__blank-conclusion",
+      "profile": "requested_four",
+      "scenario": "blank-conclusion",
+      "accepted": false,
+      "result": {
+        "meta": {
+          "evaluation_id": "00000000-0000-4000-8000-000000000005",
+          "created_at": "2026-01-01T00:00:00Z",
+          "profile": "requested_four",
+          "model": "stub",
+          "rounds": 2,
+          "scoring_used": false,
+          "partial": false
+        },
+        "report": {
+          "work_overview": "本地 stub 仅验证可见图像的报告传输与持久化。",
+          "dimension_assessments": [
+            {
+              "dimension_id": "work_quality",
+              "dimension_name": "作品质量",
+              "conclusion": "   ",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "painting_technique",
+              "dimension_name": "绘画手法",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "style",
+              "dimension_name": "风格",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "composition",
+              "dimension_name": "构图",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            }
+          ],
+          "consensus": [
+            "本地结果通过既有模式验证"
+          ],
+          "disagreements": [
+            "未发现实质性分歧"
+          ],
+          "holistic_assessment": "本输出用于验证应用生命周期，不代表艺术评价。",
+          "improvement_suggestions": [
+            "真实部署前必须进行真实提供方质量验证"
+          ],
+          "viewing_limitations": [
+            "确定性 stub 不产生模型质量证据"
+          ]
+        },
+        "expert_assessments": [
+          {
+            "dimension_id": "work_quality",
+            "dimension_name": "作品质量",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "painting_technique",
+            "dimension_name": "绘画手法",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "style",
+            "dimension_name": "风格",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "composition",
+            "dimension_name": "构图",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "requested_four__normal",
+      "profile": "requested_four",
+      "scenario": "normal",
+      "accepted": true,
+      "result": {
+        "meta": {
+          "evaluation_id": "00000000-0000-4000-8000-000000000004",
+          "created_at": "2026-01-01T00:00:00Z",
+          "profile": "requested_four",
+          "model": "stub",
+          "rounds": 2,
+          "scoring_used": false,
+          "partial": false
+        },
+        "report": {
+          "work_overview": "本地 stub 仅验证可见图像的报告传输与持久化。",
+          "dimension_assessments": [
+            {
+              "dimension_id": "work_quality",
+              "dimension_name": "作品质量",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "painting_technique",
+              "dimension_name": "绘画手法",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "style",
+              "dimension_name": "风格",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            },
+            {
+              "dimension_id": "composition",
+              "dimension_name": "构图",
+              "conclusion": "结构化结论已通过本地模式生成。",
+              "evidence": [
+                "仅使用确定性验证文本"
+              ],
+              "strengths": [
+                "可读取"
+              ],
+              "limitations": [
+                "不代表真实模型判断"
+              ]
+            }
+          ],
+          "consensus": [
+            "本地结果通过既有模式验证"
+          ],
+          "disagreements": [
+            "未发现实质性分歧"
+          ],
+          "holistic_assessment": "本输出用于验证应用生命周期，不代表艺术评价。",
+          "improvement_suggestions": [
+            "真实部署前必须进行真实提供方质量验证"
+          ],
+          "viewing_limitations": [
+            "确定性 stub 不产生模型质量证据"
+          ]
+        },
+        "expert_assessments": [
+          {
+            "dimension_id": "work_quality",
+            "dimension_name": "作品质量",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "painting_technique",
+            "dimension_name": "绘画手法",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "style",
+            "dimension_name": "风格",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          },
+          {
+            "dimension_id": "composition",
+            "dimension_name": "构图",
+            "conclusion": "仅供本地链路验证的可见画面结论。",
+            "observations": [
+              {
+                "finding": "画面主体与留白形成可见关系",
+                "visual_evidence": "画面中央主体周围留有空白",
+                "significance": "用于验证四维报告结构",
+                "confidence": "中"
+              }
+            ],
+            "strengths": [
+              "结构化输出有效"
+            ],
+            "limitations": [
+              "不评价真实作品质量"
+            ],
+            "uncertainties": [
+              "这是确定性本地 stub"
+            ],
+            "peer_response": "本地 stub 已完成交叉复议结构。"
+          }
+        ]
+      }
+    }
+  ]
+}
