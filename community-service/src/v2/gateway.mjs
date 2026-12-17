@@ -396,8 +396,9 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
    values[field.label] = value.trim();
   }
   const image = body.image ?? '';
+  if (typeof image !== 'string') return json(res,400,'作品图片格式无效');
   if (image || kind === 'work') {
-   if (kind === 'personal' || typeof image !== 'string' || !/^\/uploads\/[-\w]+\.(jpg|jpeg|png|webp|gif)$/i.test(image)) return json(res,400,'请上传作品原图');
+   if (kind === 'personal' || !/^\/uploads\/[-\w]+\.(jpg|jpeg|png|webp|gif)$/i.test(image)) return json(res,400,'请上传作品原图');
    const owned = await db.query("SELECT 1 FROM community.v2_uploads WHERE filename=$1 AND owner_id=$2 AND mime_type LIKE 'image/%'",[path.basename(image),user.id]);
    if (!owned.rowCount) return json(res,403,'只能使用自己上传的作品图');
   }
