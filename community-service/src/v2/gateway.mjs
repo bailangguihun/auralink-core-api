@@ -19,6 +19,305 @@ function flush(res,record){res.writeHead(record.statusCode,{...record.headers,'c
 const failureRecord=error=>({statusCode:error.status||503,headers:{'content-type':'application/json'},chunks:[Buffer.from(JSON.stringify({code:error.status||503,message:error.status&&error.status<500?error.message:'请求结果尚未确认，请读取操作记录，不要重复提交。'}))]});
 
 /** Core remains the identity authority. Grants and socket tickets never contain a JWT. */
+const archiveFields = {
+  "personal": [
+    {
+      "label": "标准姓名",
+      "required": true,
+      "hint": "与正式出版、展览或本人确认的姓名一致"
+    },
+    {
+      "label": "艺名、字号、斋号、曾用名",
+      "required": false,
+      "hint": "多个名称用分号分隔，并注明使用时期"
+    },
+    {
+      "label": "作品常用署名",
+      "required": false,
+      "hint": "按作品中实际书写形式填写"
+    },
+    {
+      "label": "常用印章印文",
+      "required": false,
+      "hint": "多个印文用分号分隔，可附印蜕或局部图"
+    },
+    {
+      "label": "出生年代段",
+      "required": true,
+      "hint": "比如50后、60后、70后、80后、90后、00后等",
+      "options": [
+        "1900年代",
+        "1910年代",
+        "1920年代",
+        "1930年代",
+        "1940年代",
+        "1950年代",
+        "1960年代",
+        "1970年代",
+        "1980年代",
+        "1990年代",
+        "2000年代",
+        "2010年代",
+        "2020年代"
+      ]
+    },
+    {
+      "label": "主要绘画灵感来源地",
+      "required": true,
+      "hint": "填写对艺术形成确有影响的地域"
+    },
+    {
+      "label": "人物角色",
+      "required": true,
+      "hint": "如：画家、书法家、教师、理论研究者、鉴藏家"
+    },
+    {
+      "label": "当前主要机构与身份",
+      "required": true,
+      "hint": "机构、职务/角色及起始时间；无可填“无”"
+    },
+    {
+      "label": "官方个人简介",
+      "required": true,
+      "hint": "建议100—300字，可直接粘贴现有权威简介"
+    },
+    {
+      "label": "师承学术关系",
+      "required": true,
+      "hint": "1.主要师承\n2. 其他影响\n50～100 字，具体到艺术风格与方向；"
+    },
+    {
+      "label": "主攻画科",
+      "required": true,
+      "hint": "中国画"
+    },
+    {
+      "label": "主要题材方向",
+      "required": true,
+      "hint": "例如山水、人物、花鸟等，可多选并注明主次",
+      "suggestions": [
+        "山水",
+        "人物",
+        "花鸟"
+      ]
+    },
+    {
+      "label": "表现方式",
+      "required": true,
+      "hint": "例如写实、写意等，可多选并注明主次",
+      "suggestions": [
+        "工笔",
+        "写意",
+        "兼工带写",
+        "写实"
+      ]
+    },
+    {
+      "label": "常用材料与媒介",
+      "required": true,
+      "hint": "例如纸、绢、墨、颜料及综合材料等或其他特殊综合材料等（标注出特殊材料的名称）"
+    },
+    {
+      "label": "艺术发展阶段简述",
+      "required": true,
+      "hint": "按年份或阶段概述方向变化与重要转折"
+    },
+    {
+      "label": "核心创作理念",
+      "required": false,
+      "hint": "个人创造风格的追求是什么；100—200字"
+    },
+    {
+      "label": "主要传统来源与取法对象",
+      "required": true,
+      "hint": "尽量具体到人物、作品、画论或书法传统"
+    },
+    {
+      "label": "自我认同的画派/群体/学术传统",
+      "required": false,
+      "hint": "哪些认同？哪些不认同？原因是什么？"
+    },
+    {
+      "label": "跨门类文化影响",
+      "required": false,
+      "hint": "学校上课公共课、专业课，收获大，哪些收获？"
+    },
+    {
+      "label": "个人艺术术语及解释",
+      "required": true,
+      "hint": "填写本人自创或特别使用的概念、技法名称"
+    },
+    {
+      "label": "信息来源说明",
+      "required": true,
+      "hint": "如本人填写、助理整理后本人确认、已有画册等"
+    },
+    {
+      "label": "授权确认",
+      "required": true,
+      "hint": "比如可以用于课堂教学/项目科研/商业市场/可协商"
+    },
+    {
+      "label": "作者本人确认",
+      "required": true,
+      "hint": "确认以上内容可作为本人权威档案"
+    }
+  ],
+  "work": [
+    {
+      "label": "作品序号",
+      "required": true
+    },
+    {
+      "label": "作者姓名",
+      "required": true
+    },
+    {
+      "label": "作品名称",
+      "required": true
+    },
+    {
+      "label": "该作品参加过哪些展览",
+      "required": false
+    },
+    {
+      "label": "创作年份",
+      "required": false
+    },
+    {
+      "label": "创作归属/参与方式",
+      "required": false
+    },
+    {
+      "label": "主题材",
+      "required": false
+    },
+    {
+      "label": "题材2",
+      "required": false
+    },
+    {
+      "label": "创作风格",
+      "required": false
+    },
+    {
+      "label": "作品材料与载体",
+      "required": false
+    },
+    {
+      "label": "形制",
+      "required": false
+    },
+    {
+      "label": "宽(cm)",
+      "required": false
+    },
+    {
+      "label": "高(cm)",
+      "required": false
+    },
+    {
+      "label": "所属系列",
+      "required": false
+    },
+    {
+      "label": "收藏状态",
+      "required": false
+    },
+    {
+      "label": "高清原图文件名",
+      "required": false
+    },
+    {
+      "label": "著作权",
+      "required": false
+    },
+    {
+      "label": "授权确认",
+      "required": true
+    },
+    {
+      "label": "作者本人确认",
+      "required": true
+    },
+    {
+      "label": "备注",
+      "required": false
+    }
+  ],
+  "master": [
+    {
+      "label": "作品名称",
+      "required": true,
+      "hint": "作品的原名"
+    },
+    {
+      "label": "作品独特性",
+      "required": true,
+      "hint": "为什么选择该作品？代表哪个阶段或方向的艺术探索？"
+    },
+    {
+      "label": "题材立意",
+      "required": true,
+      "hint": "为什么做这个作品，最想表达什么？\n归纳方法学；最后想表达什么样的艺术效果？\n完成后画完怎么看这个作品？\n"
+    },
+    {
+      "label": "背景文化解释",
+      "required": true,
+      "hint": "创作中最重要的中国传统文化审美经验、审美范式或人文精神是什么？\n（可具体描述如山水中的具体文化符号描述）"
+    },
+    {
+      "label": "取材来源与材料收集过程",
+      "required": true,
+      "hint": "物象与素材来自写生、记忆、照片、古画、诗文还是综合想象？\n对真实物象作了哪些取舍、夸张、变形或重组？为什么？\n具体取法哪些画家、作品、画派、画论、书法或诗文？作了什么转化？"
+    },
+    {
+      "label": "经营画面",
+      "required": true,
+      "hint": "如何处理构图，主次、开合、疏密、虚实、留白、气韵如何安排？"
+    },
+    {
+      "label": "用笔、用墨设色",
+      "required": true,
+      "hint": "创造过程中的用笔方式？可具体描述"
+    },
+    {
+      "label": "是否运用特殊技法材料",
+      "required": true,
+      "hint": "如果运用需具体解释"
+    },
+    {
+      "label": "是否借助 AI",
+      "required": true,
+      "hint": " 如果借助 AI 请尽可能具体描述完整过程"
+    },
+    {
+      "label": "诗书画印的理解",
+      "required": true,
+      "hint": "在作品中怎么理解诗书画印一体的表达方式"
+    },
+    {
+      "label": "自我评价",
+      "required": true,
+      "hint": "画眼、最大难点、最满意之处及仍有遗憾之处分别是什么？\n作者的核心解读是什么？"
+    },
+    {
+      "label": "授权确认",
+      "required": true,
+      "hint": "比如可以用于课堂教学/项目科研/商业市场/可协商"
+    },
+    {
+      "label": "作者本人确认",
+      "required": true,
+      "hint": "作者本人确认"
+    },
+    {
+      "label": "备注",
+      "required": false
+    }
+  ]
+};
+
 export async function createReferenceGateway({database,core,mediaRoot,allowedOrigin,providerFetch,rtcConfig=rtcConfiguration(),credentialIntervalMs=15000}){
  const db=referenceDatabase(database), grants=new Map(), tickets=new Map(), credentials=new Map();
  const uploadDir=path.join(mediaRoot,'reference');fs.mkdirSync(uploadDir,{recursive:true,mode:0o700});
@@ -56,6 +355,63 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
   if(!user||user.status!==0)throw new Failure(403,'COMMUNITY_ACCOUNT_DISABLED','账号已被禁用');
   return user;
  }
+ async function archiveRequest(method, res, user, body, preview) {
+  const available = (await db.query("SELECT to_regclass('community.v2_expert_archives') AS table_name")).rows[0].table_name;
+  if (!available) return json(res,503,'作品档案尚未开通');
+  const admin = !preview && user.role === 'admin';
+  if (method === 'GET') {
+   const result = await db.query(`SELECT a.id, a.owner, a.kind, a.image, a.status, a.revision, a.payload, u.nickname
+     FROM community.v2_expert_archives a JOIN community.v2_users u ON u.id=a.owner
+     WHERE u.status=0 AND (a.owner=$1 OR $2 OR a.status='published') ORDER BY a.id DESC`,[user.id,admin]);
+   const items = result.rows.map(({payload,...row}) => {
+    row.owner = Number(row.owner);
+    row.id = Number(row.id);
+    const values = admin || row.owner === user.id ? payload : Object.fromEntries(Object.entries(payload).filter(([key]) =>
+     row.kind === 'personal' ? ['标准姓名','艺名、字号、斋号、曾用名'].includes(key) :
+     !['授权确认','作者本人确认','备注','著作权','高清原图文件名'].includes(key)));
+    return {...row,values};
+   });
+   return json(res,200,'获取成功',{fields:archiveFields,items,canReview:admin});
+  }
+  if (!['POST','PATCH'].includes(method)) return json(res,405,'不支持的操作');
+  if (method === 'PATCH' && !admin) return json(res,403,'仅管理员可审核');
+  if (body?.id != null && (!Number.isSafeInteger(body.id) || body.id < 1)) return json(res,400,'档案编号无效');
+  const row = body?.id ? (await db.query('SELECT * FROM community.v2_expert_archives WHERE id=$1',[body.id])).rows[0] : null;
+  if (body?.id && (!row || (!admin && Number(row.owner)!==user.id))) return json(res,404,'档案不存在');
+  if (row && row.revision !== body.revision) return json(res,409,'档案已有更新，请重新读取');
+  if (method === 'PATCH') {
+   if (!row || row.status !== 'pending' || !['published','returned'].includes(body.status)) return json(res,400,'审核状态有误');
+   await db.query('UPDATE community.v2_expert_archives SET status=$2,revision=revision+1 WHERE id=$1',[row.id,body.status]);
+   return json(res,200,'审核已保存');
+  }
+  const kind = body?.kind;
+  if (typeof kind !== 'string' || !Object.hasOwn(archiveFields,kind)) return json(res,400,'请选择档案类型');
+  if (row && (Number(row.owner)!==user.id || row.kind!==kind)) return json(res,403,'只能编辑自己的档案');
+  const values = {};
+  for (const field of archiveFields[kind]) {
+   const value = body.values?.[field.label] ?? '';
+   if (typeof value !== 'string' || value.length > 5000 || (field.required && !value.trim()) || (value && field.options && !field.options.includes(value))) {
+    return json(res,400,'请核对'+field.label);
+   }
+   values[field.label] = value.trim();
+  }
+  const image = body.image ?? '';
+  if (typeof image !== 'string') return json(res,400,'作品图片格式无效');
+  if (image || kind === 'work') {
+   if (kind === 'personal' || !/^\/uploads\/[-\w]+\.(jpg|jpeg|png|webp|gif)$/i.test(image)) return json(res,400,'请上传作品原图');
+   const owned = await db.query("SELECT 1 FROM community.v2_uploads WHERE filename=$1 AND owner_id=$2 AND mime_type LIKE 'image/%'",[path.basename(image),user.id]);
+   if (!owned.rowCount) return json(res,403,'只能使用自己上传的作品图');
+  }
+  if (row) {
+   await db.query("UPDATE community.v2_expert_archives SET payload=$2,image=$3,status='pending',revision=revision+1 WHERE id=$1",[row.id,values,image]);
+  } else {
+   const {rows:[count]} = await db.query('SELECT count(*) AS n FROM community.v2_expert_archives WHERE owner=$1 AND kind=$2',[user.id,kind]);
+   if (Number(count.n) >= {personal:1,work:10,master:5}[kind]) return json(res,409,'已达到登记数量，可编辑已有档案');
+   await db.query('INSERT INTO community.v2_expert_archives(owner,kind,payload,image) VALUES($1,$2,$3,$4)',[user.id,kind,values,image]);
+  }
+  return json(res,200,'已提交审核');
+ }
+
  async function serveUpload(req,res,filename,user){
   if(!/^[-\w.]+$/.test(filename)||filename==='.'||filename==='..')return json(res,404,'文件不存在');
   const relative='/uploads/'+filename;
@@ -74,6 +430,11 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
    if(!permitted)permitted=await publiclyPosted();
   }
   if(!permitted)permitted=Boolean(await db.prepare("SELECT 1 FROM rooms r WHERE r.cover_url=? AND (r.visibility='public' OR EXISTS(SELECT 1 FROM room_members m WHERE m.room_id=r.id AND m.user_id=? AND m.status='active')) UNION ALL SELECT 1 FROM users WHERE avatar=? AND status=0 LIMIT 1").get(relative,user.id,relative));
+  if (!permitted && (await db.query("SELECT to_regclass('community.v2_expert_archives') AS table_name")).rows[0].table_name) {
+   const archives = await db.query(`SELECT 1 FROM community.v2_expert_archives a JOIN community.v2_users u ON u.id=a.owner
+     WHERE a.image=$1 AND u.status=0 AND (a.status='published' OR $2) LIMIT 1`,[relative,req.headers['x-artlive-preview'] !== '1' && user.role==='admin']);
+   permitted = Boolean(archives.rowCount);
+  }
   const target=path.join(uploadDir,filename);
   if(!permitted||!fs.existsSync(target))return json(res,404,'文件不存在或当前账号无权访问');
   const mime={'.jpg':'image/jpeg','.png':'image/png','.gif':'image/gif','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4','.mp4':'video/mp4','.webm':'video/webm','.mov':'video/quicktime'}[path.extname(filename)]||'application/octet-stream';
@@ -133,7 +494,7 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
     const row=(await db.query('SELECT state,status,result FROM community.v2_operations WHERE user_id=$1 AND request_id=$2',[actor.id,outcome[1]])).rows[0];
     return json(res,200,'操作状态',row?{state:row.state,status:row.status,result:row.result}:{state:'UNKNOWN'}),true;
    }
-   let input=req, bodyBytes=null, requestId=req.headers['x-request-id'],galleryReference=null;
+   let input=req, bodyBytes=null, requestId=req.headers['x-request-id'],galleryReference=null, archiveBody=null;
    const mutation=!['GET','HEAD'].includes(req.method);
    const upload=localPath==='/api/uploads'||localPath==='/api/v2/artwork-assets';
    if(mutation&&!uuid(requestId))return json(res,400,'操作标识无效'),true;
@@ -166,6 +527,7 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
        }else{try{const parsed=new URL(item);if(!['https:','http:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error();}catch{return json(res,400,'媒体链接需使用 HTTP 或 HTTPS'),true;}}
       }
      }
+     if (localPath === '/api/archives') archiveBody = {...value,image:localize(value.image)};
      commandBytes=Buffer.from(JSON.stringify(value));
     }
     input=Readable.from(commandBytes.length?[commandBytes]:[]);Object.assign(input,{headers:req.headers,method:req.method,communityUser:req.communityUser});
@@ -186,7 +548,8 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
     await db.unit(async()=>{
      const current=await db.prepare('SELECT * FROM users WHERE id=? AND status=0').get(actor.id);if(!current)throw new Failure(403,'COMMUNITY_ACCOUNT_DISABLED','账号已被禁用');input.communityUser=current;
      if(upload){await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['community-upload:'+actor.id]);const bytes=Number((await db.query('SELECT COALESCE((SELECT sum(bytes) FROM community.v2_uploads WHERE owner_id=$1),0)+COALESCE((SELECT sum(size) FROM community.v2_artwork_assets WHERE uploader_id=$1),0) AS bytes',[actor.id])).rows[0].bytes);if(bytes+Number(req.headers['content-length']||0)>512*1024*1024)throw Object.assign(new Error('当前账号社区媒体空间不足'),{status:413});}
-     await reference.handle(input,record);
+     if (localPath === '/api/archives') await archiveRequest(req.method,record,current,archiveBody,req.headers['x-artlive-preview'] === '1');
+     else await reference.handle(input,record);
      if(!fileResponse&&!record.finished)throw new Error('Reference handler did not return a response');
      if(record.statusCode>=400)throw Object.assign(new Error('Reference rejected command'),{response:record});
      if(upload&&localPath==='/api/uploads'){
