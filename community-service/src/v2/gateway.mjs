@@ -355,10 +355,10 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
   if(!user||user.status!==0)throw new Failure(403,'COMMUNITY_ACCOUNT_DISABLED','账号已被禁用');
   return user;
  }
- async function archiveRequest(method, res, user, body) {
+ async function archiveRequest(method, res, user, body, preview) {
   const available = (await db.query("SELECT to_regclass('community.v2_expert_archives') AS table_name")).rows[0].table_name;
   if (!available) return json(res,503,'作品档案尚未开通');
-  const admin = user.role === 'admin';
+  const admin = !preview && user.role === 'admin';
   if (method === 'GET') {
    const result = await db.query(`SELECT a.id, a.owner, a.kind, a.image, a.status, a.revision, a.payload, u.nickname
      FROM community.v2_expert_archives a JOIN community.v2_users u ON u.id=a.owner
@@ -371,7 +371,7 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
      !['授权确认','作者本人确认','备注','著作权','高清原图文件名'].includes(key)));
     return {...row,values};
    });
-   return json(res,200,'获取成功',{fields:archiveFields,items});
+   return json(res,200,'获取成功',{fields:archiveFields,items,canReview:admin});
   }
   if (!['POST','PATCH'].includes(method)) return json(res,405,'不支持的操作');
   if (method === 'PATCH' && !admin) return json(res,403,'仅管理员可审核');
@@ -385,7 +385,7 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
    return json(res,200,'审核已保存');
   }
   const kind = body?.kind;
-  if (!Object.hasOwn(archiveFields,kind)) return json(res,400,'请选择档案类型');
+  if (typeof kind !== 'string' || !Object.hasOwn(archiveFields,kind)) return json(res,400,'请选择档案类型');
   if (row && (Number(row.owner)!==user.id || row.kind!==kind)) return json(res,403,'只能编辑自己的档案');
   const values = {};
   for (const field of archiveFields[kind]) {
@@ -432,7 +432,7 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
   if(!permitted)permitted=Boolean(await db.prepare("SELECT 1 FROM rooms r WHERE r.cover_url=? AND (r.visibility='public' OR EXISTS(SELECT 1 FROM room_members m WHERE m.room_id=r.id AND m.user_id=? AND m.status='active')) UNION ALL SELECT 1 FROM users WHERE avatar=? AND status=0 LIMIT 1").get(relative,user.id,relative));
   if (!permitted && (await db.query("SELECT to_regclass('community.v2_expert_archives') AS table_name")).rows[0].table_name) {
    const archives = await db.query(`SELECT 1 FROM community.v2_expert_archives a JOIN community.v2_users u ON u.id=a.owner
-     WHERE a.image=$1 AND u.status=0 AND (a.status='published' OR $2) LIMIT 1`,[relative,user.role==='admin']);
+     WHERE a.image=$1 AND u.status=0 AND (a.status='published' OR $2) LIMIT 1`,[relative,req.headers['x-artlive-preview'] !== '1' && user.role==='admin']);
    permitted = Boolean(archives.rowCount);
   }
   const target=path.join(uploadDir,filename);
@@ -548,7 +548,7 @@ export async function createReferenceGateway({database,core,mediaRoot,allowedOri
     await db.unit(async()=>{
      const current=await db.prepare('SELECT * FROM users WHERE id=? AND status=0').get(actor.id);if(!current)throw new Failure(403,'COMMUNITY_ACCOUNT_DISABLED','账号已被禁用');input.communityUser=current;
      if(upload){await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['community-upload:'+actor.id]);const bytes=Number((await db.query('SELECT COALESCE((SELECT sum(bytes) FROM community.v2_uploads WHERE owner_id=$1),0)+COALESCE((SELECT sum(size) FROM community.v2_artwork_assets WHERE uploader_id=$1),0) AS bytes',[actor.id])).rows[0].bytes);if(bytes+Number(req.headers['content-length']||0)>512*1024*1024)throw Object.assign(new Error('当前账号社区媒体空间不足'),{status:413});}
-     if (localPath === '/api/archives') await archiveRequest(req.method,record,current,archiveBody);
+     if (localPath === '/api/archives') await archiveRequest(req.method,record,current,archiveBody,req.headers['x-artlive-preview'] === '1');
      else await reference.handle(input,record);
      if(!fileResponse&&!record.finished)throw new Error('Reference handler did not return a response');
      if(record.statusCode>=400)throw Object.assign(new Error('Reference rejected command'),{response:record});

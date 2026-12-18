@@ -31,10 +31,10 @@ test('archives require review and protect personal fields and uploaded images', 
   const server = createCommunityServer({ store, core, reference: gateway, allowedOrigin: 'http://localhost:3000' });
   const base = await listen(server);
   t.after(async () => { server.closeAllConnections(); await server.drain(); await pg.close(); await rm(directory, { recursive: true, force: true }); });
-  async function request(actor, path, method = 'GET', body) {
+  async function request(actor, path, method = 'GET', body, preview = false) {
     const binary = Buffer.isBuffer(body);
     const response = await fetch(base + '/api/v2/community' + path, { method,
-      headers: { authorization: 'Bearer ' + actor, 'x-request-id': randomUUID(),
+      headers: { ...(preview ? {'x-artlive-preview':'1'} : {}), authorization: 'Bearer ' + actor, 'x-request-id': randomUUID(),
         ...(body === undefined ? {} : { 'content-type': binary ? 'image/png' : 'application/json' }) },
       body: body === undefined ? undefined : binary ? body : JSON.stringify(body) });
     const json = response.headers.get('content-type')?.includes('application/json');
@@ -59,6 +59,14 @@ test('archives require review and protect personal fields and uploaded images', 
   await ok(101, '/api/archives', 'POST', { kind:'work', values:values('work'), image });
   const work=(await ok(101, '/api/archives')).items.find(row=>row.kind==='work');
   assert.equal((await request(303, image)).status,404);
+  const restricted = await ok(202, '/api/archives', 'GET', undefined, true);
+  assert.equal(restricted.canReview, false);
+  assert.equal(restricted.items.some(row=>row.id===work.id), false);
+  assert.equal('授权确认' in restricted.items[0].values, false);
+  assert.equal((await request(202, image, 'GET', undefined, true)).status, 404);
+  assert.equal((await request(202, '/api/archives', 'PATCH', {id:work.id, revision:1, status:'published'}, true)).status, 403);
+  assert.equal((await ok(202, '/api/archives')).canReview, true);
+  assert.equal((await request(202, image)).status, 200);
   await ok(202, '/api/archives', 'PATCH', { id:work.id, revision:1, status:'published' });
   assert.equal((await request(303, image)).status,200);
   assert.equal((await ok(303, '/api/archives')).items.find(row=>row.kind==='work').image,image);
